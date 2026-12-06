@@ -1,4 +1,4 @@
-name: untitled
+name: cairn
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -29,6 +29,7 @@ environment:
 # versions available, run `flutter pub outdated`.
 dependencies:
   flutter:
+
     sdk: flutter
 
   # The following adds the Cupertino Icons font to your application.
@@ -56,6 +57,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/cairn_logo.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
