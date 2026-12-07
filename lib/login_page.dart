@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'dashboard_page.dart';
 import 'registration_page.dart';
 
 // Colors sampled from the Cairn design. Change them here if the Figma differs.
@@ -42,18 +43,15 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
       if (!mounted) return;
 
-      final name = cred.user?.displayName ?? cred.user?.email ?? '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Signed in as $name')),
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const DashboardPage()),
       );
-
-      // TODO: navigate to the home / profile screen here.
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() => _error = _authMessage(e));
