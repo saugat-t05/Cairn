@@ -1,4 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import 'registration_page.dart';
 
 // Colors sampled from the Cairn design. Change them here if the Figma differs.
 const _cream = Color(0xFFF8F0E6);
@@ -19,6 +22,8 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
+  bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -27,9 +32,76 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _signIn() {
+  Future<void> _signIn() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-    // TODO: call your auth backend here, then navigate to the home screen.
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+
+      final name = cred.user?.displayName ?? cred.user?.email ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Signed in as $name')),
+      );
+
+      // TODO: navigate to the home / profile screen here.
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _authMessage(e));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() =>
+      _error = 'Enter your email above first, then tap Forgot password.');
+      return;
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (!mounted) return;
+      setState(() => _error = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Password reset link sent to $email')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _authMessage(e));
+    }
+  }
+
+  String _authMessage(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'user-not-found':
+        return 'Wrong email or password.';
+      case 'invalid-email':
+        return 'That email address is not valid.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait and try again.';
+      case 'network-request-failed':
+        return 'No internet connection. Please try again.';
+      default:
+        return e.message ?? 'Sign in failed. Please try again.';
+    }
   }
 
   InputDecoration _decoration(String hint, {Widget? suffixIcon}) {
@@ -119,7 +191,7 @@ class _LoginPageState extends State<LoginPage> {
                       controller: _passwordController,
                       obscureText: _hidePassword,
                       textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _signIn(),
+                      onFieldSubmitted: (_) => _loading ? null : _signIn(),
                       decoration: _decoration(
                         'Enter your password',
                         suffixIcon: IconButton(
@@ -146,19 +218,29 @@ class _LoginPageState extends State<LoginPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () {},
+                        onPressed: _loading ? null : _forgotPassword,
                         style: TextButton.styleFrom(foregroundColor: _forest),
                         child: const Text('Forgot password?'),
                       ),
                     ),
+                    if (_error != null) ...[
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.red.shade700),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     const SizedBox(height: 8),
                     SizedBox(
                       height: 52,
                       child: ElevatedButton(
-                        onPressed: _signIn,
+                        onPressed: _loading ? null : _signIn,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _forest,
                           foregroundColor: Colors.white,
+                          disabledBackgroundColor:
+                          _forest.withValues(alpha: 0.6),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -168,7 +250,16 @@ class _LoginPageState extends State<LoginPage> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: const Text('Sign In'),
+                        child: _loading
+                            ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                            : const Text('Sign In'),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -180,7 +271,13 @@ class _LoginPageState extends State<LoginPage> {
                           style: TextStyle(color: Colors.black54),
                         ),
                         TextButton(
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const RegistrationPage(),
+                              ),
+                            );
+                          },
                           style: TextButton.styleFrom(foregroundColor: _forest),
                           child: const Text(
                             'Sign up',

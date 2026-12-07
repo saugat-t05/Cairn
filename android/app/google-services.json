@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "757334278658",
+    "project_id": "cairn-e09e6",
+    "storage_bucket": "cairn-e09e6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757334278658:android:6ce0a8231d93b6d876dd1b",
+        "android_client_info": {
+          "package_name": "com.cairnapp.cairn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBau8Veq9_tEiMyA0GS_8nueVwhiAd5JQo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757334278658:android:139426cfa98e916a76dd1b",
+        "android_client_info": {
+          "package_name": "com.example.cairn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBau8Veq9_tEiMyA0GS_8nueVwhiAd5JQo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
