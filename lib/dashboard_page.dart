@@ -1,11 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'login_page.dart';
+import 'model/quest.dart';
+import 'model/trail.dart';
 import 'settings.dart';
+import 'trails.dart';
 
 // Same palette as the Cairn login and profile pages.
 const _cream = Color(0xFFF8F0E6);
@@ -45,8 +49,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     final pages = [
       _HomeTab(onStartHike: () => _goTo(2), onExplore: () => _goTo(1)),
-      // TODO: replace with the Explore / trail list screen.
-      const _ComingSoonTab(title: 'Explore trails', icon: Icons.explore),
+      const TrailsPage(),
       // TODO: replace with the Record hike screen.
       const _ComingSoonTab(
           title: 'Record a hike', icon: Icons.radio_button_checked),
@@ -166,11 +169,10 @@ class _HomeTab extends StatelessWidget {
                         onAction: () => _comingSoon(context, 'Quests'),
                       ),
                       const SizedBox(height: 12),
-                      for (final quest in _sampleQuests)
-                        _QuestTile(quest: quest),
+                      _ActiveQuests(uid: user.uid),
                       const SizedBox(height: 18),
                       _SectionTitle(
-                        'Trails near you',
+                        'Popular trails',
                         action: 'Explore',
                         onAction: onExplore,
                       ),
@@ -178,19 +180,7 @@ class _HomeTab extends StatelessWidget {
                     ],
                   ),
                 ),
-                SizedBox(
-                  height: 200,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: _sampleTrails.length,
-                    itemBuilder: (context, i) => _TrailCard(
-                      trail: _sampleTrails[i],
-                      onTap: () => _comingSoon(context, 'Trail details'),
-                    ),
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  ),
-                ),
+                _PopularTrails(onExplore: onExplore),
                 const SizedBox(height: 28),
               ],
             ),
@@ -248,44 +238,190 @@ class _Stats {
   }
 }
 
-class _Quest {
-  const _Quest(this.title, this.description, this.progress, this.goal,
-      this.xpReward, this.icon);
+/// Icon for a quest's `icon` field in Firestore.
+IconData _questIcon(String name) => switch (name) {
+  'walk' => Icons.directions_walk,
+  'terrain' => Icons.terrain,
+  'sunrise' => Icons.wb_twilight,
+  'streak' => Icons.local_fire_department,
+  _ => Icons.flag,
+};
 
-  final String title;
-  final String description;
-  final double progress;
-  final double goal;
-  final int xpReward;
+// ---------------------------------------------------------------------------
+// Firestore sections
+// ---------------------------------------------------------------------------
+
+/// The signed-in user's unfinished quests, from `users/{uid}/quests`.
+class _ActiveQuests extends StatefulWidget {
+  const _ActiveQuests({required this.uid});
+
+  final String uid;
+
+  @override
+  State<_ActiveQuests> createState() => _ActiveQuestsState();
+}
+
+class _ActiveQuestsState extends State<_ActiveQuests> {
+  // Created once, so rebuilding the dashboard doesn't reconnect.
+  late final Stream<List<Quest>> _quests = Quest.watchActive(widget.uid);
+  bool _adding = false;
+
+  Future<void> _addSampleQuests() async {
+    setState(() => _adding = true);
+    try {
+      await Quest.addSampleQuests(widget.uid);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add quests: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Quest>>(
+      stream: _quests,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const _EmptyCard(
+            icon: Icons.cloud_off,
+            text: 'Could not load your quests',
+          );
+        }
+        if (!snapshot.hasData) {
+          return const SizedBox(
+            height: 80,
+            child: Center(child: CircularProgressIndicator(color: _forest)),
+          );
+        }
+
+        final quests = snapshot.data!;
+        if (quests.isEmpty) {
+          return _EmptyCard(
+            icon: Icons.flag_outlined,
+            text: 'No active quests yet',
+            // Only shown while developing, never in a release build.
+            action: kDebugMode
+                ? TextButton(
+              onPressed: _adding ? null : _addSampleQuests,
+              style: TextButton.styleFrom(foregroundColor: _forest),
+              child: const Text('Add sample quests'),
+            )
+                : null,
+          );
+        }
+
+        return Column(
+          children: [
+            for (final quest in quests.take(3)) _QuestTile(quest: quest),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The best-rated trails from the `trails` collection, in a sideways list.
+class _PopularTrails extends StatefulWidget {
+  const _PopularTrails({required this.onExplore});
+
+  final VoidCallback onExplore;
+
+  @override
+  State<_PopularTrails> createState() => _PopularTrailsState();
+}
+
+class _PopularTrailsState extends State<_PopularTrails> {
+  late final Stream<List<Trail>> _trails = Trail.watchTopRated();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Trail>>(
+      stream: _trails,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: _EmptyCard(
+              icon: Icons.cloud_off,
+              text: 'Could not load trails',
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const SizedBox(
+            height: 200,
+            child: Center(child: CircularProgressIndicator(color: _forest)),
+          );
+        }
+
+        final trails = snapshot.data!;
+        if (trails.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: _EmptyCard(
+              icon: Icons.terrain,
+              text: 'No trails yet',
+              action: TextButton(
+                onPressed: widget.onExplore,
+                style: TextButton.styleFrom(foregroundColor: _forest),
+                child: const Text('Explore'),
+              ),
+            ),
+          );
+        }
+
+        return SizedBox(
+          height: 200,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: trails.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _TrailCard(
+              trail: trails[i],
+              onTap: () => openTrailDetail(context, trails[i]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _EmptyCard extends StatelessWidget {
+  const _EmptyCard({required this.icon, required this.text, this.action});
+
   final IconData icon;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: _fieldFill,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _fieldBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: _forest.withValues(alpha: 0.5)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: const TextStyle(color: Colors.black54)),
+          ),
+          if (action != null) action!,
+        ],
+      ),
+    );
+  }
 }
-
-class _Trail {
-  const _Trail(this.name, this.difficulty, this.distanceKm, this.rating);
-
-  final String name;
-  final String difficulty; // Easy | Moderate | Hard
-  final double distanceKm;
-  final double rating;
-}
-
-// TODO: replace with the user's real quests from Firestore.
-const _sampleQuests = [
-  _Quest('Weekend Wanderer', 'Hike 10 km this week', 6.5, 10, 150,
-      Icons.directions_walk),
-  _Quest('Summit Seeker', 'Gain 500 m of elevation', 320, 500, 200,
-      Icons.terrain),
-  _Quest('Early Bird', 'Start a hike before 7 AM', 0, 1, 100,
-      Icons.wb_twilight),
-];
-
-// TODO: replace with nearby trails from Firestore. Sample data only.
-const _sampleTrails = [
-  _Trail('Shivapuri Peak', 'Moderate', 12, 4.6),
-  _Trail('Champadevi Hill', 'Moderate', 9.5, 4.5),
-  _Trail('Nagarkot Sunrise Trail', 'Easy', 6, 4.7),
-  _Trail('Chandragiri Ridge', 'Hard', 14, 4.4),
-];
 
 // ---------------------------------------------------------------------------
 // Widgets
@@ -639,7 +775,7 @@ class _SectionTitle extends StatelessWidget {
 class _QuestTile extends StatelessWidget {
   const _QuestTile({required this.quest});
 
-  final _Quest quest;
+  final Quest quest;
 
   @override
   Widget build(BuildContext context) {
@@ -662,7 +798,7 @@ class _QuestTile extends StatelessWidget {
               color: _forest.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(quest.icon, color: _forest),
+            child: Icon(_questIcon(quest.icon), color: _forest),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -723,14 +859,10 @@ class _QuestTile extends StatelessWidget {
 class _TrailCard extends StatelessWidget {
   const _TrailCard({required this.trail, required this.onTap});
 
-  final _Trail trail;
+  final Trail trail;
   final VoidCallback onTap;
 
-  Color get _difficultyColor => switch (trail.difficulty) {
-    'Easy' => _moss,
-    'Hard' => const Color(0xFFC0533A),
-    _ => _flame,
-  };
+  Color get _difficultyColor => difficultyColor(trail.difficulty);
 
   @override
   Widget build(BuildContext context) {
