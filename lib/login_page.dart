@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'dashboard_page.dart';
 import 'registration_page.dart';
+import 'reset_password_sheet.dart';
+import 'verify_email_page.dart';
 
 // Colors sampled from the Cairn design. Change them here if the Figma differs.
 const _cream = Color(0xFFF8F0E6);
@@ -43,14 +45,19 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
       if (!mounted) return;
 
+      // Unverified users must confirm their email before using the app.
+      final verified = cred.user?.emailVerified ?? false;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const DashboardPage()),
+        MaterialPageRoute(
+          builder: (_) =>
+          verified ? const DashboardPage() : const VerifyEmailPage(),
+        ),
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -63,24 +70,10 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _forgotPassword() async {
-    final email = _emailController.text.trim();
-    if (!email.contains('@') || !email.contains('.')) {
-      setState(() =>
-      _error = 'Enter your email above first, then tap Forgot password.');
-      return;
-    }
-    try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-      if (!mounted) return;
-      setState(() => _error = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Password reset link sent to $email')),
-      );
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = _authMessage(e));
-    }
+  // Opens the Reset password sheet (from reset_password_sheet.dart).
+  void _forgotPassword() {
+    setState(() => _error = null);
+    showResetPasswordSheet(context, initialEmail: _emailController.text);
   }
 
   String _authMessage(FirebaseAuthException e) {

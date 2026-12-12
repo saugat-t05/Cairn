@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'login_page.dart';
+import 'settings.dart';
 
 // Same palette as the Cairn login and profile pages.
 const _cream = Color(0xFFF8F0E6);
@@ -183,11 +184,11 @@ class _HomeTab extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     itemCount: _sampleTrails.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 12),
                     itemBuilder: (context, i) => _TrailCard(
                       trail: _sampleTrails[i],
                       onTap: () => _comingSoon(context, 'Trail details'),
                     ),
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -939,6 +940,15 @@ class _ProfileTab extends StatelessWidget {
         title: const Text('Profile',
             style: TextStyle(fontWeight: FontWeight.w700)),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsPage()),
+            ),
+          ),
+        ],
         backgroundColor: _cream,
         foregroundColor: _ink,
         elevation: 0,
