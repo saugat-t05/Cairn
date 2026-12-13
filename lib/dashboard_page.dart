@@ -1109,6 +1109,9 @@ class _ProfileTab extends StatelessWidget {
             ),
           ),
           onSignOut: onSignOut,
+          onSettings: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsPage()),
+          ),
         );
       },
     );

@@ -36,6 +36,7 @@ class ProfileScreen extends StatelessWidget {
   final ProfileStats stats;
   final VoidCallback? onEditProfile;
   final VoidCallback? onSignOut;
+  final VoidCallback? onSettings;
 
   const ProfileScreen({
     super.key,
@@ -43,6 +44,7 @@ class ProfileScreen extends StatelessWidget {
     this.stats = const ProfileStats(),
     this.onEditProfile,
     this.onSignOut,
+    this.onSettings,
   });
 
   String get _initials {
@@ -70,6 +72,14 @@ class ProfileScreen extends StatelessWidget {
           'Profile',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
+        actions: [
+          if (onSettings != null)
+            IconButton(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: onSettings,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(
