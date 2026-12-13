@@ -1,3 +1,4 @@
+import 'package:cairn/profile_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -5,9 +6,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'edit_profile_screen.dart';
 import 'login_page.dart';
 import 'model/quest.dart';
 import 'model/trail.dart';
+import 'model/user_model.dart';
 import 'settings.dart';
 import 'trails.dart';
 
@@ -1064,65 +1067,50 @@ class _ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final email = FirebaseAuth.instance.currentUser?.email ?? '';
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null) return const SizedBox.shrink();
 
-    return Scaffold(
-      backgroundColor: _cream,
-      appBar: AppBar(
-        title: const Text('Profile',
-            style: TextStyle(fontWeight: FontWeight.w700)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsPage()),
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(authUser.uid)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData && !snapshot.hasError) {
+          return const Center(
+            child: CircularProgressIndicator(color: _forest),
+          );
+        }
+
+        final data = snapshot.data?.data() ?? const <String, dynamic>{};
+        final s = (data['stats'] as Map<String, dynamic>?) ?? const {};
+
+        final user = UserModel(
+          id: authUser.uid,
+          name: (data['name'] as String?) ?? authUser.displayName ?? '',
+          email: (data['email'] as String?) ?? authUser.email ?? '',
+          contact: (data['contact'] as String?) ?? '',
+          address: data['address'] as String?,
+        );
+
+        final stats = ProfileStats(
+          streakDays: (s['streakDays'] as num?)?.toInt() ?? 0,
+          xp: (data['xp'] as num?)?.toInt() ?? 0,
+          hikes: (s['totalHikes'] as num?)?.toInt() ?? 0,
+          distanceKm: (s['totalDistanceKm'] as num?)?.toDouble() ?? 0,
+        );
+
+        return ProfileScreen(
+          user: user,
+          stats: stats,
+          onEditProfile: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => EditProfileScreen(user: user, stats: stats),
             ),
           ),
-        ],
-        backgroundColor: _cream,
-        foregroundColor: _ink,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircleAvatar(
-                radius: 40,
-                backgroundColor: _forest,
-                child: Icon(Icons.person, color: _cream, size: 40),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                email,
-                style: const TextStyle(fontSize: 15, color: Colors.black54),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: onSignOut,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _forest,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text('Sign out'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+          onSignOut: onSignOut,
+        );
+      },
     );
   }
 }
