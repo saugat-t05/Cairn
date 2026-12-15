@@ -1,3 +1,4 @@
+import 'package:cairn/community_screen.dart';
 import 'package:cairn/profile_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -56,9 +57,8 @@ class _DashboardPageState extends State<DashboardPage> {
       // TODO: replace with the Record hike screen.
       const _ComingSoonTab(
           title: 'Record a hike', icon: Icons.radio_button_checked),
-      // TODO: replace with the Community screen.
-      const _ComingSoonTab(title: 'Community', icon: Icons.groups),
-      // TODO: replace with Saugat's ProfileScreen.
+      const CommunityScreen(),
+
       _ProfileTab(onSignOut: _signOut),
     ];
 
