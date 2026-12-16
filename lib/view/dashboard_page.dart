@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'edit_profile_screen.dart';
+import 'community_screen.dart';
 import 'login_page.dart';
 import 'package:cairn/model/quest.dart';
 import 'package:cairn/model/trail.dart';
@@ -56,9 +57,7 @@ class _DashboardPageState extends State<DashboardPage> {
       // TODO: replace with the Record hike screen.
       const _ComingSoonTab(
           title: 'Record a hike', icon: Icons.radio_button_checked),
-      // TODO: replace with the Community screen.
-      const _ComingSoonTab(title: 'Community', icon: Icons.groups),
-      // TODO: replace with Saugat's ProfileScreen.
+      const CommunityScreen(),
       _ProfileTab(onSignOut: _signOut),
     ];
 
