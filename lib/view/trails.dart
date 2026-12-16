@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'model/trail.dart';
+import 'package:cairn/model/trail.dart';
 
 // Same palette as the Cairn login, profile and dashboard pages.
 const _cream = Color(0xFFF8F0E6);

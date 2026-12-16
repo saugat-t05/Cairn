@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'model/user_model.dart';
+import 'package:cairn/model/user_model.dart';
 
 // Same palette as the Cairn login page.
 const _cream = Color(0xFFF8F0E6);

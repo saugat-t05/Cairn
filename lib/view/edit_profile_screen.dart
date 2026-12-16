@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'model/user_model.dart';
+import 'package:cairn/model/user_model.dart';
 import 'profile_screen.dart' show ProfileStats;
 
 // Same palette as the Cairn login / profile pages.

@@ -1,9 +1,9 @@
-import 'package:cairn/dashboard_page.dart';
+import 'package:cairn/view/dashboard_page.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-import 'firebase_options.dart';
-import 'login_page.dart';
+import 'package:cairn/view/firebase_options.dart';
+import 'package:cairn/view/login_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
