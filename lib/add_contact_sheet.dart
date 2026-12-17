@@ -31,7 +31,21 @@ class _AddContactSheetState extends State<_AddContactSheet> {
     super.dispose();
   }
 
+  String? _checkName(String? value) =>
+      (value ?? '').trim().isEmpty ? 'Enter a name' : null;
+
+  String? _checkPhone(String? value) {
+    // Spaces and dashes are fine, so ignore them when checking.
+    final phone = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (phone.isEmpty) return 'Enter a phone number';
+    if (!RegExp(r'^\+?[0-9]{7,15}$').hasMatch(phone)) {
+      return 'Enter a valid phone number';
+    }
+    return null;
+  }
+
   void _save() {
+    if (!_formKey.currentState!.validate()) return;
     Navigator.of(context).pop(
       EmergencyContact(name: _name.text.trim(), phone: _phone.text.trim()),
     );
@@ -75,6 +89,7 @@ class _AddContactSheetState extends State<_AddContactSheet> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _name,
+              validator: _checkName,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               decoration: _decoration('Name', Icons.person_outline),
@@ -82,6 +97,7 @@ class _AddContactSheetState extends State<_AddContactSheet> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _phone,
+              validator: _checkPhone,
               keyboardType: TextInputType.phone,
               decoration: _decoration('Phone number', Icons.phone_outlined),
             ),
