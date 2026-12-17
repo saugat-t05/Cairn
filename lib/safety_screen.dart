@@ -1,10 +1,21 @@
 import 'package:cairn/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
+import 'add_contact_sheet.dart';
+
 /// Safety screen: SOS button and emergency contacts.
-/// Layout only for now. Saving contacts and sending the SOS text come next.
+/// Saving contacts and sending the SOS text come next.
 class SafetyScreen extends StatelessWidget {
   const SafetyScreen({super.key});
+
+  Future<void> _addContact(BuildContext context) async {
+    final contact = await showAddContactSheet(context);
+    if (contact == null || !context.mounted) return;
+    // TODO: save the contact in Firestore.
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Form works. Saving is not built yet.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +35,10 @@ class SafetyScreen extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: const [
-            _SosCard(),
-            SizedBox(height: 28),
-            Text(
+          children: [
+            const _SosCard(),
+            const SizedBox(height: 28),
+            const Text(
               'Emergency contacts',
               style: TextStyle(
                 fontSize: 18,
@@ -35,8 +46,19 @@ class SafetyScreen extends StatelessWidget {
                 color: ink,
               ),
             ),
-            SizedBox(height: 12),
-            _NoContactsCard(),
+            const SizedBox(height: 12),
+            const _NoContactsCard(),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _addContact(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Add contact'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: forest,
+                side: const BorderSide(color: forest),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
           ],
         ),
       ),
