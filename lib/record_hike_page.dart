@@ -1,12 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'model/trail.dart';
 import 'theme/app_colors.dart';
 
 const _moss = Color(0xFF4C6B57);
 const _rust = Color(0xFFC0533A);
+
+/// Where the map opens until live GPS is added: the Kathmandu valley,
+/// where all the sample trails are.
+const _mapCenter = LatLng(27.7172, 85.3240);
 
 enum _HikeState { idle, running, paused }
 
@@ -127,11 +133,31 @@ class _RecordHikePageState extends State<RecordHikePage> {
   }
 
   Widget _buildMap() {
-    return Container(
-      color: _moss.withValues(alpha: 0.15),
-      alignment: Alignment.center,
-      child: Icon(Icons.map_outlined,
-          size: 64, color: forest.withValues(alpha: 0.4)),
+    return FlutterMap(
+      options: const MapOptions(
+        initialCenter: _mapCenter,
+        initialZoom: 12,
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.example.cairn',
+        ),
+        const MarkerLayer(
+          markers: [
+            Marker(
+              point: _mapCenter,
+              width: 40,
+              height: 40,
+              child: Icon(Icons.location_on, color: _rust, size: 40),
+            ),
+          ],
+        ),
+        SimpleAttributionLayer(
+          builder: (_) => const Text('© OpenStreetMap contributors',
+              style: TextStyle(fontSize: 11)),
+        ),
+      ],
     );
   }
 
