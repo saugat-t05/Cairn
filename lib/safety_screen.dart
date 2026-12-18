@@ -50,7 +50,10 @@ class SafetyScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
-                _SosCard(contacts: contacts),
+                _SosCard(
+                  contacts: contacts,
+                  onAddContact: () => _addContact(context),
+                ),
                 const SizedBox(height: 28),
                 const Text(
                   'Emergency contacts',
@@ -101,7 +104,34 @@ class SafetyScreen extends StatelessWidget {
 
 class _SosCard extends StatelessWidget {
   final List<EmergencyContact> contacts;
-  const _SosCard({required this.contacts});
+  final VoidCallback onAddContact;
+  const _SosCard({required this.contacts, required this.onAddContact});
+
+  /// SOS with no contact saved: explain why, and offer to add one.
+  Future<void> _askForContact(BuildContext context) async {
+    final add = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('No emergency contact'),
+        content: const Text(
+          'SOS needs someone to text. Add an emergency contact first.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: TextButton.styleFrom(foregroundColor: forest),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: forest),
+            child: const Text('Add contact'),
+          ),
+        ],
+      ),
+    );
+    if (add == true) onAddContact();
+  }
 
   /// Opens the phone's messages app with a help text to the first contact.
   Future<void> _sendSos(BuildContext context) async {
@@ -161,8 +191,10 @@ class _SosCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            // Grey until a contact is saved.
-            onPressed: hasContact ? () => _sendSos(context) : null,
+            // With no contact saved, SOS asks the user to add one.
+            onPressed: hasContact
+                ? () => _sendSos(context)
+                : () => _askForContact(context),
             icon: const Icon(Icons.sos),
             label: const Text('SOS'),
             style: FilledButton.styleFrom(
