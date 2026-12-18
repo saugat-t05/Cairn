@@ -6,7 +6,7 @@ import 'add_contact_sheet.dart';
 import 'emergency_contact_service.dart';
 
 /// Safety screen: SOS button and emergency contacts.
-/// Deleting contacts and sending the SOS text come next.
+/// Sending the SOS text comes next.
 class SafetyScreen extends StatelessWidget {
   const SafetyScreen({super.key});
 
@@ -126,7 +126,7 @@ class _SosCard extends StatelessWidget {
   }
 }
 
-/// Shows the saved contacts, and updates by itself when one is added.
+/// Shows the saved contacts, and updates by itself when one changes.
 class _ContactsList extends StatelessWidget {
   const _ContactsList();
 
@@ -170,10 +170,44 @@ class _ContactCard extends StatelessWidget {
   final EmergencyContact contact;
   const _ContactCard({required this.contact});
 
+  Future<void> _delete(BuildContext context) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete contact?'),
+        content: Text('${contact.name} will be removed from your contacts.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            style: TextButton.styleFrom(foregroundColor: forest),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await EmergencyContactService.delete(contact.id);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${contact.name} deleted')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not delete. Check your connection.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       decoration: BoxDecoration(
         color: fieldFill,
         borderRadius: BorderRadius.circular(16),
@@ -210,6 +244,11 @@ class _ContactCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            onPressed: () => _delete(context),
+            tooltip: 'Delete',
+            icon: const Icon(Icons.delete_outline, color: Colors.black54),
           ),
         ],
       ),
