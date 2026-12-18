@@ -1,3 +1,4 @@
+import 'package:cairn/model/emergency_contact.dart';
 import 'package:cairn/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
@@ -5,7 +6,7 @@ import 'add_contact_sheet.dart';
 import 'emergency_contact_service.dart';
 
 /// Safety screen: SOS button and emergency contacts.
-/// Showing saved contacts and sending the SOS text come next.
+/// Deleting contacts and sending the SOS text come next.
 class SafetyScreen extends StatelessWidget {
   const SafetyScreen({super.key});
 
@@ -55,7 +56,7 @@ class SafetyScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const _NoContactsCard(),
+            const _ContactsList(),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: () => _addContact(context),
@@ -117,6 +118,97 @@ class _SosCard extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows the saved contacts, and updates by itself when one is added.
+class _ContactsList extends StatelessWidget {
+  const _ContactsList();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<EmergencyContact>>(
+      stream: EmergencyContactService.watch(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Could not load your contacts.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54),
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator(color: forest)),
+          );
+        }
+        final contacts = snapshot.data!;
+        if (contacts.isEmpty) return const _NoContactsCard();
+        return Column(
+          children: [
+            for (final contact in contacts) ...[
+              _ContactCard(contact: contact),
+              const SizedBox(height: 10),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  final EmergencyContact contact;
+  const _ContactCard({required this.contact});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: fieldFill,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: fieldBorder),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: forest,
+            child: Text(
+              contact.name.isEmpty ? '?' : contact.name[0].toUpperCase(),
+              style: const TextStyle(color: cream, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  contact.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  contact.phone,
+                  style: const TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+              ],
             ),
           ),
         ],
