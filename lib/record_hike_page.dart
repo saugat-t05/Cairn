@@ -104,6 +104,37 @@ class _RecordHikePageState extends State<RecordHikePage> {
   Widget build(BuildContext context) {
     final trail = widget.trail;
 
+    // When opened from a trail, ask before going back mid-hike so the
+    // timer is not lost. The Record tab keeps its state, so it needs no check.
+    return PopScope(
+      canPop: trail == null || _state == _HikeState.idle,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Leave this hike?'),
+            content: const Text('The time recorded so far will be lost.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Stay'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: _rust),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Leave'),
+              ),
+            ],
+          ),
+        );
+        if (leave == true && mounted) Navigator.of(context).pop();
+      },
+      child: _buildScaffold(trail),
+    );
+  }
+
+  Widget _buildScaffold(Trail? trail) {
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
