@@ -12,6 +12,7 @@ import 'login_page.dart';
 import 'model/quest.dart';
 import 'model/trail.dart';
 import 'model/user_model.dart';
+import 'record_hike_page.dart';
 import 'settings.dart';
 import 'trails.dart';
 
@@ -54,9 +55,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final pages = [
       _HomeTab(onStartHike: () => _goTo(2), onExplore: () => _goTo(1)),
       const TrailsPage(),
-      // TODO: replace with the Record hike screen.
-      const _ComingSoonTab(
-          title: 'Record a hike', icon: Icons.radio_button_checked),
+      const RecordHikePage(),
       const CommunityScreen(),
 
       _ProfileTab(onSignOut: _signOut),
@@ -1010,54 +1009,6 @@ class _MountainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ---------------------------------------------------------------------------
-// Placeholder tabs
-// ---------------------------------------------------------------------------
-
-class _ComingSoonTab extends StatelessWidget {
-  const _ComingSoonTab({required this.title, required this.icon});
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _cream,
-      appBar: AppBar(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        centerTitle: true,
-        backgroundColor: _cream,
-        foregroundColor: _ink,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: _forest.withValues(alpha: 0.4)),
-            const SizedBox(height: 12),
-            const Text(
-              'Coming soon',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'A teammate is building this screen.',
-              style: TextStyle(color: Colors.black54),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _ProfileTab extends StatelessWidget {
