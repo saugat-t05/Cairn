@@ -1,12 +1,12 @@
 import 'package:cairn/model/emergency_contact.dart';
 import 'package:cairn/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'add_contact_sheet.dart';
 import 'emergency_contact_service.dart';
 
 /// Safety screen: SOS button and emergency contacts.
-/// Sending the SOS text comes next.
 class SafetyScreen extends StatelessWidget {
   const SafetyScreen({super.key});
 
@@ -42,33 +42,57 @@ class SafetyScreen extends StatelessWidget {
         scrolledUnderElevation: 0,
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          children: [
-            const _SosCard(),
-            const SizedBox(height: 28),
-            const Text(
-              'Emergency contacts',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: ink,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const _ContactsList(),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _addContact(context),
-              icon: const Icon(Icons.add),
-              label: const Text('Add contact'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: forest,
-                side: const BorderSide(color: forest),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-            ),
-          ],
+        // The SOS button and the list both use the saved contacts.
+        child: StreamBuilder<List<EmergencyContact>>(
+          stream: EmergencyContactService.watch(),
+          builder: (context, snapshot) {
+            final contacts = snapshot.data ?? const <EmergencyContact>[];
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              children: [
+                _SosCard(contacts: contacts),
+                const SizedBox(height: 28),
+                const Text(
+                  'Emergency contacts',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (snapshot.hasError)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Could not load your contacts.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                  )
+                else if (!snapshot.hasData)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(
+                      child: CircularProgressIndicator(color: forest),
+                    ),
+                  )
+                else
+                  _ContactsList(contacts: contacts),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => _addContact(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add contact'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: forest,
+                    side: const BorderSide(color: forest),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -76,10 +100,38 @@ class SafetyScreen extends StatelessWidget {
 }
 
 class _SosCard extends StatelessWidget {
-  const _SosCard();
+  final List<EmergencyContact> contacts;
+  const _SosCard({required this.contacts});
+
+  /// Opens the phone's messages app with a help text to the first contact.
+  Future<void> _sendSos(BuildContext context) async {
+    final contact = contacts.first;
+    // Spaces and dashes are removed so the messages app reads the number.
+    final phone = contact.phone.replaceAll(RegExp(r'[\s-]'), '');
+    const message = 'SOS! I need help on the trail. '
+        'This is an emergency message from the Cairn app.';
+    final uri = Uri(
+      scheme: 'sms',
+      path: phone,
+      query: 'body=${Uri.encodeComponent(message)}',
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    bool opened;
+    try {
+      opened = await launchUrl(uri);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not open your messages app.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hasContact = contacts.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -100,15 +152,17 @@ class _SosCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'SOS will open a text message to your emergency contact.',
+          Text(
+            hasContact
+                ? 'SOS will open a text message to ${contacts.first.name}.'
+                : 'Add an emergency contact to use SOS.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black54),
+            style: const TextStyle(color: Colors.black54),
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            // Disabled until the SOS part is built.
-            onPressed: null,
+            // Grey until a contact is saved.
+            onPressed: hasContact ? () => _sendSos(context) : null,
             icon: const Icon(Icons.sos),
             label: const Text('SOS'),
             style: FilledButton.styleFrom(
@@ -126,42 +180,20 @@ class _SosCard extends StatelessWidget {
   }
 }
 
-/// Shows the saved contacts, and updates by itself when one changes.
 class _ContactsList extends StatelessWidget {
-  const _ContactsList();
+  final List<EmergencyContact> contacts;
+  const _ContactsList({required this.contacts});
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<EmergencyContact>>(
-      stream: EmergencyContactService.watch(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Could not load your contacts.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54),
-            ),
-          );
-        }
-        if (!snapshot.hasData) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator(color: forest)),
-          );
-        }
-        final contacts = snapshot.data!;
-        if (contacts.isEmpty) return const _NoContactsCard();
-        return Column(
-          children: [
-            for (final contact in contacts) ...[
-              _ContactCard(contact: contact),
-              const SizedBox(height: 10),
-            ],
-          ],
-        );
-      },
+    if (contacts.isEmpty) return const _NoContactsCard();
+    return Column(
+      children: [
+        for (final contact in contacts) ...[
+          _ContactCard(contact: contact),
+          const SizedBox(height: 10),
+        ],
+      ],
     );
   }
 }
