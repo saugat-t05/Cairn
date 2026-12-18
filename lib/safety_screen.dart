@@ -2,19 +2,27 @@ import 'package:cairn/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import 'add_contact_sheet.dart';
+import 'emergency_contact_service.dart';
 
 /// Safety screen: SOS button and emergency contacts.
-/// Saving contacts and sending the SOS text come next.
+/// Showing saved contacts and sending the SOS text come next.
 class SafetyScreen extends StatelessWidget {
   const SafetyScreen({super.key});
 
   Future<void> _addContact(BuildContext context) async {
     final contact = await showAddContactSheet(context);
     if (contact == null || !context.mounted) return;
-    // TODO: save the contact in Firestore.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Form works. Saving is not built yet.')),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await EmergencyContactService.add(contact);
+      messenger.showSnackBar(
+        SnackBar(content: Text('${contact.name} saved')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save. Check your connection.')),
+      );
+    }
   }
 
   @override
