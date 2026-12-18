@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'model/trail.dart';
+import 'record_hike_page.dart';
 
 // Same palette as the Cairn login, profile and dashboard pages.
 const _cream = Color(0xFFF8F0E6);
@@ -624,14 +625,12 @@ class TrailDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 28),
 
-                // The hike tracker is built in Sprint 5.
                 FilledButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(const SnackBar(
-                          content: Text('Hike recording is coming soon')));
-                  },
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RecordHikePage(trail: trail),
+                    ),
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: _forest,
                     padding: const EdgeInsets.symmetric(vertical: 16),
