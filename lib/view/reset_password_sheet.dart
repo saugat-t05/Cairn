@@ -1,11 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
+import 'package:cairn/theme/app_colors.dart';
 
 /// Opens the "Reset password" sheet from the bottom of the screen.
 Future<void> showResetPasswordSheet(BuildContext context,
@@ -13,7 +8,7 @@ Future<void> showResetPasswordSheet(BuildContext context,
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: _cream,
+    backgroundColor: cream,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -89,13 +84,13 @@ class _ResetPasswordSheetState extends State<ResetPasswordSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(Icons.mark_email_read_outlined, size: 56, color: _forest),
+        const Icon(Icons.mark_email_read_outlined, size: 56, color: forest),
         const SizedBox(height: 16),
         const Text(
           'Check your email',
           textAlign: TextAlign.center,
           style: TextStyle(
-              fontSize: 22, fontWeight: FontWeight.w700, color: _ink),
+              fontSize: 22, fontWeight: FontWeight.w700, color: ink),
         ),
         const SizedBox(height: 8),
         Text(
@@ -126,7 +121,7 @@ class _ResetPasswordSheetState extends State<ResetPasswordSheet> {
           const Text(
             'Reset password',
             style: TextStyle(
-                fontSize: 22, fontWeight: FontWeight.w700, color: _ink),
+                fontSize: 22, fontWeight: FontWeight.w700, color: ink),
           ),
           const SizedBox(height: 8),
           const Text(
@@ -144,9 +139,9 @@ class _ResetPasswordSheetState extends State<ResetPasswordSheet> {
               hintText: 'abc@gmail.com',
               hintStyle: const TextStyle(color: Colors.black38),
               filled: true,
-              fillColor: _fieldFill,
-              enabledBorder: border(_fieldBorder),
-              focusedBorder: border(_forest),
+              fillColor: fieldFill,
+              enabledBorder: border(fieldBorder),
+              focusedBorder: border(forest),
               errorBorder: border(Colors.red.shade400),
               focusedErrorBorder: border(Colors.red.shade400),
             ),
@@ -176,9 +171,9 @@ class _ResetPasswordSheetState extends State<ResetPasswordSheet> {
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: _forest,
+          backgroundColor: forest,
           foregroundColor: Colors.white,
-          disabledBackgroundColor: _forest.withValues(alpha: 0.6),
+          disabledBackgroundColor: forest.withValues(alpha: 0.6),
           elevation: 0,
           shape:
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

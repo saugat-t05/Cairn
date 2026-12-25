@@ -1,13 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
-// Same palette as the Cairn login page.
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
+import 'package:cairn/theme/app_colors.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
@@ -130,10 +124,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
       hintStyle: const TextStyle(color: Colors.black38),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: _fieldFill,
+      fillColor: fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      enabledBorder: border(_fieldBorder),
-      focusedBorder: border(_forest),
+      enabledBorder: border(fieldBorder),
+      focusedBorder: border(forest),
       errorBorder: border(Colors.red.shade400),
       focusedErrorBorder: border(Colors.red.shade400),
     );
@@ -147,7 +141,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: _ink,
+          color: ink,
         ),
       ),
     );
@@ -168,12 +162,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       appBar: AppBar(
-        backgroundColor: _cream,
+        backgroundColor: cream,
         elevation: 0,
         scrolledUnderElevation: 0,
-        foregroundColor: _ink,
+        foregroundColor: ink,
       ),
       body: SafeArea(
         child: Center(
@@ -194,7 +188,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: _ink,
+                        color: ink,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -315,10 +309,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       child: ElevatedButton(
                         onPressed: _loading ? null : _register,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _forest,
+                          backgroundColor: forest,
                           foregroundColor: Colors.white,
                           disabledBackgroundColor:
-                          _forest.withValues(alpha: 0.6),
+                          forest.withValues(alpha: 0.6),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -352,7 +346,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                           onPressed: _loading
                               ? null
                               : () => Navigator.of(context).pop(),
-                          style: TextButton.styleFrom(foregroundColor: _forest),
+                          style: TextButton.styleFrom(foregroundColor: forest),
                           child: const Text(
                             'Sign in',
                             style: TextStyle(fontWeight: FontWeight.w700),

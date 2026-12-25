@@ -7,9 +7,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:cairn/model/trail.dart';
 import 'package:cairn/theme/app_colors.dart';
 
-const _moss = Color(0xFF4C6B57);
-const _rust = Color(0xFFC0533A);
-
 /// Where the map opens until live GPS is added: the Kathmandu valley,
 /// where all the sample trails are.
 const _mapCenter = LatLng(27.7172, 85.3240);
@@ -121,7 +118,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
                 child: const Text('Stay'),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: _rust),
+                style: TextButton.styleFrom(foregroundColor: rust),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Leave'),
               ),
@@ -180,7 +177,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
               point: _mapCenter,
               width: 40,
               height: 40,
-              child: Icon(Icons.location_on, color: _rust, size: 40),
+              child: Icon(Icons.location_on, color: rust, size: 40),
             ),
           ],
         ),
@@ -200,7 +197,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
     };
     final statusColor = switch (_state) {
       _HikeState.idle => Colors.black54,
-      _HikeState.running => _moss,
+      _HikeState.running => moss,
       _HikeState.paused => flame,
     };
 
@@ -269,7 +266,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
         Expanded(
           child: FilledButton.icon(
             onPressed: _stop,
-            style: _buttonStyle(_rust),
+            style: _buttonStyle(rust),
             icon: const Icon(Icons.stop_rounded),
             label: const Text('Stop', style: _buttonText),
           ),

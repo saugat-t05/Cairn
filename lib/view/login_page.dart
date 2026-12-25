@@ -1,17 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:cairn/theme/app_colors.dart';
 
 import 'dashboard_page.dart';
 import 'registration_page.dart';
 import 'reset_password_sheet.dart';
 import 'verify_email_page.dart';
-
-// Colors sampled from the Cairn design. Change them here if the Figma differs.
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -106,10 +100,10 @@ class _LoginPageState extends State<LoginPage> {
       hintStyle: const TextStyle(color: Colors.black38),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: _fieldFill,
+      fillColor: fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      enabledBorder: border(_fieldBorder),
-      focusedBorder: border(_forest),
+      enabledBorder: border(fieldBorder),
+      focusedBorder: border(forest),
       errorBorder: border(Colors.red.shade400),
       focusedErrorBorder: border(Colors.red.shade400),
     );
@@ -123,7 +117,7 @@ class _LoginPageState extends State<LoginPage> {
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: _ink,
+          color: ink,
         ),
       ),
     );
@@ -132,7 +126,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -152,7 +146,7 @@ class _LoginPageState extends State<LoginPage> {
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: _ink,
+                        color: ink,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -210,7 +204,7 @@ class _LoginPageState extends State<LoginPage> {
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: _loading ? null : _forgotPassword,
-                        style: TextButton.styleFrom(foregroundColor: _forest),
+                        style: TextButton.styleFrom(foregroundColor: forest),
                         child: const Text('Forgot password?'),
                       ),
                     ),
@@ -228,10 +222,10 @@ class _LoginPageState extends State<LoginPage> {
                       child: ElevatedButton(
                         onPressed: _loading ? null : _signIn,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _forest,
+                          backgroundColor: forest,
                           foregroundColor: Colors.white,
                           disabledBackgroundColor:
-                          _forest.withValues(alpha: 0.6),
+                          forest.withValues(alpha: 0.6),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -269,7 +263,7 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             );
                           },
-                          style: TextButton.styleFrom(foregroundColor: _forest),
+                          style: TextButton.styleFrom(foregroundColor: forest),
                           child: const Text(
                             'Sign up',
                             style: TextStyle(fontWeight: FontWeight.w700),

@@ -1,14 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:cairn/theme/app_colors.dart';
 
 import 'reset_password_sheet.dart';
-
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
 
 // Firestore: one document per user at settings/{uid}
 //   units:         'km' | 'mi'
@@ -144,13 +139,13 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       appBar: AppBar(
         title: const Text('Settings',
             style: TextStyle(fontWeight: FontWeight.w700)),
         centerTitle: true,
-        backgroundColor: _cream,
-        foregroundColor: _ink,
+        backgroundColor: cream,
+        foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
@@ -167,7 +162,7 @@ class _SettingsPageState extends State<SettingsPage> {
             Text(_loadError!, style: const TextStyle(color: Colors.black54)),
             TextButton(
               onPressed: _load,
-              style: TextButton.styleFrom(foregroundColor: _forest),
+              style: TextButton.styleFrom(foregroundColor: forest),
               child: const Text('Try again'),
             ),
           ],
@@ -176,7 +171,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     final s = _settings;
     if (s == null) {
-      return const Center(child: CircularProgressIndicator(color: _forest));
+      return const Center(child: CircularProgressIndicator(color: forest));
     }
 
     final email = FirebaseAuth.instance.currentUser?.email ?? '';
@@ -190,12 +185,12 @@ class _SettingsPageState extends State<SettingsPage> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                const Icon(Icons.straighten, color: _forest),
+                const Icon(Icons.straighten, color: forest),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Text('Distance',
                       style: TextStyle(
-                          fontWeight: FontWeight.w600, color: _ink)),
+                          fontWeight: FontWeight.w600, color: ink)),
                 ),
                 SegmentedButton<DistanceUnit>(
                   segments: const [
@@ -207,9 +202,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   onSelectionChanged: (v) =>
                       _update(s.copyWith(units: v.first)),
                   style: SegmentedButton.styleFrom(
-                    selectedBackgroundColor: _forest,
+                    selectedBackgroundColor: forest,
                     selectedForegroundColor: Colors.white,
-                    foregroundColor: _forest,
+                    foregroundColor: forest,
                   ),
                 ),
               ],
@@ -237,7 +232,7 @@ class _SettingsPageState extends State<SettingsPage> {
             value: s.hikeReminders,
             onChanged: (v) => _update(s.copyWith(hikeReminders: v)),
           ),
-          const Divider(height: 1, color: _fieldBorder),
+          const Divider(height: 1, color: fieldBorder),
           _SwitchRow(
             icon: Icons.emoji_events_outlined,
             title: 'Quest updates',
@@ -245,7 +240,7 @@ class _SettingsPageState extends State<SettingsPage> {
             value: s.questUpdates,
             onChanged: (v) => _update(s.copyWith(questUpdates: v)),
           ),
-          const Divider(height: 1, color: _fieldBorder),
+          const Divider(height: 1, color: fieldBorder),
           _SwitchRow(
             icon: Icons.group_outlined,
             title: 'Social activity',
@@ -257,9 +252,9 @@ class _SettingsPageState extends State<SettingsPage> {
         const _SectionTitle('Account'),
         _Card(children: [
           ListTile(
-            leading: const Icon(Icons.lock_reset, color: _forest),
+            leading: const Icon(Icons.lock_reset, color: forest),
             title: const Text('Change password',
-                style: TextStyle(fontWeight: FontWeight.w600, color: _ink)),
+                style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
             subtitle: Text('Send a reset link to $email'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showResetPasswordSheet(context, initialEmail: email),
@@ -302,9 +297,9 @@ class _Card extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Material(
         color: Colors.transparent,
@@ -332,14 +327,14 @@ class _SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SwitchListTile(
-      secondary: Icon(icon, color: _forest),
+      secondary: Icon(icon, color: forest),
       title: Text(title,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: _ink)),
+          style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
       subtitle: Text(subtitle),
       value: value,
       onChanged: onChanged,
       activeThumbColor: Colors.white,
-      activeTrackColor: _forest,
+      activeTrackColor: forest,
     );
   }
 }
