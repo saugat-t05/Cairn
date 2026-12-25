@@ -9,16 +9,16 @@ import 'package:flutter/services.dart';
 
 import 'edit_profile_screen.dart';
 import 'login_page.dart';
+import 'package:cairn/model/level_info.dart';
 import 'package:cairn/model/quest.dart';
 import 'package:cairn/model/trail.dart';
+import 'package:cairn/services/xp_service.dart';
+import 'package:cairn/widgets/xp_snackbar.dart';
 import 'package:cairn/model/user_model.dart';
 import 'record_hike_page.dart';
 import 'settings.dart';
 import 'trails.dart';
 import 'package:cairn/theme/app_colors.dart';
-
-/// XP needed for each level (same rule as ProfileStats).
-const xpPerLevel = 500;
 
 /// Main screen after signing in: bottom navigation with five tabs.
 class DashboardPage extends StatefulWidget {
@@ -155,6 +155,35 @@ class _HomeTab extends StatelessWidget {
                       _StatsRow(stats: stats),
                       const SizedBox(height: 16),
                       _StartHikeCard(onTap: onStartHike),
+                      if (kDebugMode)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: rust,
+                              backgroundColor: rust.withValues(alpha: 0.08),
+                              side: const BorderSide(color: rust, width: 1.5),
+                              padding:
+                              const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            icon: const Icon(Icons.warning_amber_rounded),
+                            label: const Text(
+                              'DEBUG ONLY: add test hike (+70 XP)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                            onPressed: () async {
+                              final r = await XpService.awardForHike(
+                                uid: user.uid,
+                                distanceKm: 5,
+                              );
+                              if (context.mounted) showXpResult(context, r);
+                            },
+                          ),
+                        ),
                       const SizedBox(height: 28),
                       _SectionTitle(
                         'Active quests',
@@ -527,8 +556,9 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final level = xp ~/ xpPerLevel + 1;
-    final xpInLevel = xp % xpPerLevel;
+    final info = LevelInfo.fromXp(xp);
+    final level = info.level;
+    final xpInLevel = info.xpIntoLevel;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -573,7 +603,7 @@ class _LevelCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      '$xpInLevel / $xpPerLevel XP',
+                        '$xpInLevel / $kXpPerLevel XP',
                       style:
                       const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
@@ -583,7 +613,7 @@ class _LevelCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: xpInLevel / xpPerLevel,
+                    value: info.progress,
                     minHeight: 8,
                     backgroundColor: Colors.white24,
                     color: flame,

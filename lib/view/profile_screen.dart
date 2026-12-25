@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cairn/model/level_info.dart';
 import 'package:cairn/model/user_model.dart';
 import 'package:cairn/theme/app_colors.dart';
 
@@ -17,11 +18,12 @@ class ProfileStats {
     this.distanceKm = 86.4,
   });
 
-  static const int xpPerLevel = 500;
+  static const int xpPerLevel = kXpPerLevel;
 
-  int get level => xp ~/ xpPerLevel + 1;
-  int get xpIntoLevel => xp % xpPerLevel;
-  double get levelProgress => xpIntoLevel / xpPerLevel;
+  LevelInfo get _info => LevelInfo.fromXp(xp);
+  int get level => _info.level;
+  int get xpIntoLevel => _info.xpIntoLevel;
+  double get levelProgress => _info.progress;
 }
 
 class ProfileScreen extends StatelessWidget {
