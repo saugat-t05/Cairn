@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'model/trail.dart';
-import 'theme/app_colors.dart';
+import 'package:cairn/model/trail.dart';
+import 'package:cairn/theme/app_colors.dart';
 
 const _moss = Color(0xFF4C6B57);
 const _rust = Color(0xFFC0533A);

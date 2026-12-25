@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'model/trail.dart';
 import 'record_hike_page.dart';
 import 'package:cairn/model/trail.dart';
 
