@@ -383,7 +383,7 @@ class _PopularTrailsState extends State<_PopularTrails> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: trails.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, i) => _TrailCard(
               trail: trails[i],
               onTap: () => openTrailDetail(context, trails[i]),

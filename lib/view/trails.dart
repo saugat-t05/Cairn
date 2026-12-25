@@ -274,7 +274,7 @@ class _TrailsPageState extends State<TrailsPage> {
                         padding:
                         const EdgeInsets.fromLTRB(20, 4, 20, 24),
                         itemCount: trails.length,
-                        separatorBuilder: (_, __) =>
+                        separatorBuilder: (_, _) =>
                         const SizedBox(height: 10),
                         itemBuilder: (context, i) => _TrailListTile(
                           trail: trails[i],
