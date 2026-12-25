@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'reset_password_sheet.dart';
+import 'safety_screen.dart';
 
 const _cream = Color(0xFFF8F0E6);
 const _forest = Color(0xFF23382F);
@@ -252,6 +253,20 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: 'New followers and friends\' hikes',
             value: s.social,
             onChanged: (v) => _update(s.copyWith(social: v)),
+          ),
+        ]),
+        const _SectionTitle('Safety'),
+        _Card(children: [
+          ListTile(
+            leading: const Icon(Icons.health_and_safety_outlined,
+                color: _forest),
+            title: const Text('Safety and SOS',
+                style: TextStyle(fontWeight: FontWeight.w600, color: _ink)),
+            subtitle: const Text('Emergency contacts and SOS button'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SafetyScreen()),
+            ),
           ),
         ]),
         const _SectionTitle('Account'),
