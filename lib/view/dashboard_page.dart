@@ -1,4 +1,5 @@
-import 'package:cairn/view/profile_screen.dart';
+import 'package:cairn/community_screen.dart';
+import 'package:cairn/profile_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import 'login_page.dart';
 import 'package:cairn/model/quest.dart';
 import 'package:cairn/model/trail.dart';
 import 'package:cairn/model/user_model.dart';
+import 'record_hike_page.dart';
 import 'settings.dart';
 import 'trails.dart';
 
@@ -54,9 +56,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final pages = [
       _HomeTab(onStartHike: () => _goTo(2), onExplore: () => _goTo(1)),
       const TrailsPage(),
-      // TODO: replace with the Record hike screen.
-      const _ComingSoonTab(
-          title: 'Record a hike', icon: Icons.radio_button_checked),
+      const RecordHikePage(),
       const CommunityScreen(),
       _ProfileTab(onSignOut: _signOut),
     ];
