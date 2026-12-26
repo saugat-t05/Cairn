@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'hike_request_sheet.dart';
 
 /// Public profile of another hiker, opened from the Community tab.
-class HikerProfileScreen extends StatelessWidget {
+class HikerProfileScreen extends StatefulWidget {
   const HikerProfileScreen({
     super.key,
     required this.hiker,
@@ -16,6 +16,16 @@ class HikerProfileScreen extends StatelessWidget {
 
   final Hiker hiker;
   final CommunityService service;
+
+  @override
+  State<HikerProfileScreen> createState() => _HikerProfileScreenState();
+}
+
+class _HikerProfileScreenState extends State<HikerProfileScreen> {
+  late final Stream<Set<String>> _requestedIds =
+      widget.service.watchRequestedIds();
+
+  Hiker get hiker => widget.hiker;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +67,7 @@ class HikerProfileScreen extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  _buildRequestButton(context),
+                  _buildRequestButton(),
                 ],
               ),
             ),
@@ -67,21 +77,43 @@ class HikerProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRequestButton(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: FilledButton.icon(
-        onPressed: () =>
-            showHikeRequestSheet(context, hiker: hiker, service: service),
-        style: FilledButton.styleFrom(
-          backgroundColor: forest,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+  /// Off until we know whether a request was already sent, so the same hiker
+  /// cannot be asked twice.
+  Widget _buildRequestButton() {
+    return StreamBuilder<Set<String>>(
+      stream: _requestedIds,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Text(
+            'Could not check your requests. Please try again later.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: rust),
+          );
+        }
+        final requested = snapshot.data?.contains(hiker.id) ?? false;
+        return SizedBox(
+          height: 52,
+          child: FilledButton.icon(
+            onPressed: !snapshot.hasData || requested
+                ? null
+                : () => showHikeRequestSheet(
+                    context,
+                    hiker: hiker,
+                    service: widget.service,
+                  ),
+            style: FilledButton.styleFrom(
+              backgroundColor: forest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: Icon(requested ? Icons.check : Icons.hiking),
+            label: Text(
+              requested ? 'Request sent' : 'Request to hike together',
+            ),
           ),
-        ),
-        icon: const Icon(Icons.hiking),
-        label: const Text('Request to hike together'),
-      ),
+        );
+      },
     );
   }
 

@@ -19,6 +19,8 @@ class CommunityScreen extends StatefulWidget {
 
 class _CommunityScreenState extends State<CommunityScreen> {
   late Stream<List<Hiker>> _hikers = widget.service.watchVerifiedHikers();
+  late final Stream<Set<String>> _requestedIds =
+      widget.service.watchRequestedIds();
   bool _addingSamples = false;
 
   void _retry() =>
@@ -88,7 +90,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     onAction: _addingSamples ? null : _addSampleHikers,
                   );
                 }
-                return _buildList(hikers);
+                return StreamBuilder<Set<String>>(
+                  stream: _requestedIds,
+                  builder: (context, requested) =>
+                      _buildList(hikers, requested.data ?? const {}),
+                );
               },
             ),
           ),
@@ -97,7 +103,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
-  Widget _buildList(List<Hiker> hikers) {
+  Widget _buildList(List<Hiker> hikers, Set<String> requestedIds) {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       itemCount: hikers.length + 1,
@@ -114,7 +120,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
           );
         }
         final hiker = hikers[index - 1];
-        return _HikerCard(hiker: hiker, onTap: () => _openProfile(hiker));
+        return _HikerCard(
+          hiker: hiker,
+          requested: requestedIds.contains(hiker.id),
+          onTap: () => _openProfile(hiker),
+        );
       },
     );
   }
@@ -148,9 +158,14 @@ class _Message extends StatelessWidget {
 }
 
 class _HikerCard extends StatelessWidget {
-  const _HikerCard({required this.hiker, required this.onTap});
+  const _HikerCard({
+    required this.hiker,
+    required this.requested,
+    required this.onTap,
+  });
 
   final Hiker hiker;
+  final bool requested;
   final VoidCallback onTap;
 
   @override
@@ -207,6 +222,18 @@ class _HikerCard extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
+              if (requested)
+                const Text(
+                  'Requested',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: moss,
+                  ),
+                )
+              else
+                const Icon(Icons.chevron_right, color: Colors.black45),
             ],
           ),
         ),
