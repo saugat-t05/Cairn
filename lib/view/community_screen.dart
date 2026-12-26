@@ -40,7 +40,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   void _openProfile(Hiker hiker) => Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => HikerProfileScreen(hiker: hiker)),
+    MaterialPageRoute(
+      builder: (_) =>
+          HikerProfileScreen(hiker: hiker, service: widget.service),
+    ),
   );
 
   @override

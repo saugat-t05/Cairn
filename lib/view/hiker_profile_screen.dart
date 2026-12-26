@@ -1,13 +1,21 @@
 import 'package:cairn/model/hiker.dart';
+import 'package:cairn/services/community_service.dart';
 import 'package:cairn/theme/app_colors.dart';
 import 'package:cairn/widgets/hiker_avatar.dart';
 import 'package:flutter/material.dart';
 
+import 'hike_request_sheet.dart';
+
 /// Public profile of another hiker, opened from the Community tab.
 class HikerProfileScreen extends StatelessWidget {
-  const HikerProfileScreen({super.key, required this.hiker});
+  const HikerProfileScreen({
+    super.key,
+    required this.hiker,
+    this.service = const CommunityService(),
+  });
 
   final Hiker hiker;
+  final CommunityService service;
 
   @override
   Widget build(BuildContext context) {
@@ -48,11 +56,31 @@ class HikerProfileScreen extends StatelessWidget {
                       text: hiker.difficulty,
                     ),
                   ],
+                  const SizedBox(height: 24),
+                  _buildRequestButton(context),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRequestButton(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: FilledButton.icon(
+        onPressed: () =>
+            showHikeRequestSheet(context, hiker: hiker, service: service),
+        style: FilledButton.styleFrom(
+          backgroundColor: forest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        icon: const Icon(Icons.hiking),
+        label: const Text('Request to hike together'),
       ),
     );
   }
