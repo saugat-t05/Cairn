@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:cairn/theme/app_colors.dart';
 
 import 'reset_password_sheet.dart';
+import 'safety_screen.dart';
 
 // Firestore: one document per user at settings/{uid}
 //   units:         'km' | 'mi'
@@ -247,6 +248,20 @@ class _SettingsPageState extends State<SettingsPage> {
             subtitle: 'New followers and friends\' hikes',
             value: s.social,
             onChanged: (v) => _update(s.copyWith(social: v)),
+          ),
+        ]),
+        const _SectionTitle('Safety'),
+        _Card(children: [
+          ListTile(
+            leading: const Icon(Icons.health_and_safety_outlined,
+                color: _forest),
+            title: const Text('Safety and SOS',
+                style: TextStyle(fontWeight: FontWeight.w600, color: _ink)),
+            subtitle: const Text('Emergency contacts and SOS button'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SafetyScreen()),
+            ),
           ),
         ]),
         const _SectionTitle('Account'),
