@@ -254,9 +254,9 @@ class _SettingsPageState extends State<SettingsPage> {
         _Card(children: [
           ListTile(
             leading: const Icon(Icons.health_and_safety_outlined,
-                color: _forest),
+                color: forest),
             title: const Text('Safety and SOS',
-                style: TextStyle(fontWeight: FontWeight.w600, color: _ink)),
+                style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
             subtitle: const Text('Emergency contacts and SOS button'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
