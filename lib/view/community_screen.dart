@@ -5,6 +5,8 @@ import 'package:cairn/widgets/hiker_avatar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'hiker_profile_screen.dart';
+
 /// Community tab: every verified hiker, updated live.
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({super.key, this.service = const CommunityService()});
@@ -36,6 +38,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
       if (mounted) setState(() => _addingSamples = false);
     }
   }
+
+  void _openProfile(Hiker hiker) => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => HikerProfileScreen(hiker: hiker)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +110,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
             ),
           );
         }
-        return _HikerCard(hiker: hikers[index - 1]);
+        final hiker = hikers[index - 1];
+        return _HikerCard(hiker: hiker, onTap: () => _openProfile(hiker));
       },
     );
   }
@@ -138,9 +145,10 @@ class _Message extends StatelessWidget {
 }
 
 class _HikerCard extends StatelessWidget {
-  const _HikerCard({required this.hiker});
+  const _HikerCard({required this.hiker, required this.onTap});
 
   final Hiker hiker;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -151,50 +159,53 @@ class _HikerCard extends StatelessWidget {
         side: const BorderSide(color: fieldBorder),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            HikerAvatar(hiker: hiker),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          hiker.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: ink,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              HikerAvatar(hiker: hiker),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            hiker.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: ink,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Icon(
-                        Icons.verified,
-                        size: 16,
-                        color: flame,
-                        semanticLabel: 'Verified',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      'Level ${hiker.level}',
-                      if (hiker.area.isNotEmpty) hiker.area,
-                    ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
-                  ),
-                ],
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.verified,
+                          size: 16,
+                          color: flame,
+                          semanticLabel: 'Verified',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        'Level ${hiker.level}',
+                        if (hiker.area.isNotEmpty) hiker.area,
+                      ].join(' · '),
+                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
