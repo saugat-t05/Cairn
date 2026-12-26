@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:cairn/model/user_model.dart';
 import 'profile_screen.dart' show ProfileStats;
+import 'reset_password_sheet.dart' show showResetPasswordSheet;
+import 'settings.dart' show AppSettings, SettingsPage, SettingsService;
 import 'package:cairn/theme/app_colors.dart';
 
 const _activities = ['Trekking', 'Hiking', 'Trail Running', 'Camping'];
@@ -20,7 +22,6 @@ class EditProfileResult {
   final String bio;
   final String preferredActivity;
   final String preferredDifficulty;
-  final bool notificationsEnabled;
 
   const EditProfileResult({
     required this.username,
@@ -28,7 +29,6 @@ class EditProfileResult {
     required this.bio,
     required this.preferredActivity,
     required this.preferredDifficulty,
-    required this.notificationsEnabled,
   });
 }
 
@@ -41,7 +41,6 @@ class EditProfileScreen extends StatefulWidget {
   final String initialBio;
   final String initialActivity;
   final String initialDifficulty;
-  final bool initialNotifications;
 
   /// Profile photo. Falls back to initials when null.
   final ImageProvider? avatar;
@@ -64,7 +63,6 @@ class EditProfileScreen extends StatefulWidget {
     this.initialBio = '',
     this.initialActivity = 'Trekking',
     this.initialDifficulty = 'Any',
-    this.initialNotifications = true,
     this.avatar,
     this.onChangePhoto,
     this.onChangeEmail,
@@ -84,7 +82,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _bio = widget.initialBio;
   late String _activity = widget.initialActivity;
   late String _difficulty = widget.initialDifficulty;
-  late bool _notifications = widget.initialNotifications;
   bool _saving = false;
 
   DocumentReference<Map<String, dynamic>> get _userDoc => FirebaseFirestore
@@ -110,7 +107,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _bio = data['bio'] as String? ?? _bio;
         _activity = prefs['activity'] as String? ?? _activity;
         _difficulty = prefs['difficulty'] as String? ?? _difficulty;
-        _notifications = prefs['notifications'] as bool? ?? _notifications;
       });
     } on FirebaseException {
       // Keep the defaults if the read fails.
@@ -196,6 +192,54 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (picked != null && mounted) setState(() => onPicked(picked));
   }
 
+  Future<void> _changePassword() =>
+      showResetPasswordSheet(context, initialEmail: widget.user.email);
+
+  Future<void> _changeEmail() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final newEmail = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextEditDialog(
+        title: 'New email address',
+        initial: user.email ?? '',
+        maxLength: 80,
+        maxLines: 1,
+      ),
+    );
+    if (newEmail == null || newEmail.isEmpty || newEmail == user.email) return;
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (!newEmail.contains('@') || !newEmail.contains('.')) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Enter a valid email address.')),
+      );
+      return;
+    }
+
+    try {
+      await user.verifyBeforeUpdateEmail(newEmail);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'We sent a link to $newEmail. Open it to finish changing your email.',
+          ),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      final message = switch (e.code) {
+        'requires-recent-login' =>
+        'For security, sign out and sign in again, then try again.',
+        'email-already-in-use' => 'That email is already used by another account.',
+        'invalid-email' => 'That email address is not valid.',
+        _ => 'Could not change email. Please try again.',
+      };
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -206,7 +250,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       bio: _bio,
       preferredActivity: _activity,
       preferredDifficulty: _difficulty,
-      notificationsEnabled: _notifications,
     );
 
     try {
@@ -217,7 +260,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'preferences': {
           'activity': result.preferredActivity,
           'difficulty': result.preferredDifficulty,
-          'notifications': result.notificationsEnabled,
         },
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -391,6 +433,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   : null,
             ),
           ),
+          if (widget.onChangePhoto != null)
           Positioned(
             right: 0,
             bottom: 4,
@@ -466,7 +509,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           icon: Icons.email,
           label: 'Email Address',
           value: widget.user.email,
-          onChange: widget.onChangeEmail,
+          onChange: widget.onChangeEmail ?? _changeEmail,
         ),
         const _RowDivider(),
         _SecurityRow(
@@ -474,7 +517,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           label: 'Password',
           value: '••••••••',
           obscured: true,
-          onChange: widget.onChangePassword,
+          onChange: widget.onChangePassword ?? _changePassword,
         ),
       ],
     );
@@ -551,18 +594,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
         const _RowDivider(),
-        _PrefRow(
-          icon: Icons.notifications,
-          label: 'Notifications',
-          onTap: () => setState(() => _notifications = !_notifications),
-          trailing: Switch(
-            value: _notifications,
-            onChanged: (v) => setState(() => _notifications = v),
-            thumbColor: const WidgetStatePropertyAll(Colors.white),
-            activeTrackColor: forest,
-            inactiveTrackColor: fieldBorder,
-            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-          ),
+        StreamBuilder<AppSettings>(
+          stream: widget.preview ? null : SettingsService.watch(),
+          builder: (context, snapshot) {
+            final s = snapshot.data ?? const AppSettings();
+            final on =
+                [s.hikeReminders, s.questUpdates, s.social].where((v) => v).length;
+            final summary = on == 3 ? 'On' : (on == 0 ? 'Off' : '$on of 3 on');
+            return _PrefRow(
+              icon: Icons.notifications,
+              label: 'Notifications',
+              trailing: _ChoiceValue(summary),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ),
+            );
+          },
         ),
       ],
     );
