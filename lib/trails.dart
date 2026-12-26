@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'distance_filter.dart';
 import 'model/trail.dart';
 import 'record_hike_page.dart';
 
@@ -62,6 +63,7 @@ class _TrailsPageState extends State<TrailsPage> {
 
   String _query = '';
   String _difficulty = 'All';
+  DistanceFilter _distance = DistanceFilter.any;
   TrailSort _sort = TrailSort.rating;
   bool _addingSamples = false;
 
@@ -71,7 +73,8 @@ class _TrailsPageState extends State<TrailsPage> {
     super.dispose();
   }
 
-  /// Applies the search text, the difficulty filter and the sort order.
+  /// Applies the search text, the difficulty and distance filters and
+  /// the sort order.
   List<Trail> _visible(List<Trail> all) {
     final query = _query.trim().toLowerCase();
 
@@ -80,7 +83,8 @@ class _TrailsPageState extends State<TrailsPage> {
           query.isEmpty || trail.name.toLowerCase().contains(query);
       final matchesDifficulty =
           _difficulty == 'All' || trail.difficulty == _difficulty;
-      return matchesName && matchesDifficulty;
+      final matchesDistance = _distance.matches(trail.distanceKm);
+      return matchesName && matchesDifficulty && matchesDistance;
     }).toList();
 
     switch (_sort) {
@@ -115,6 +119,16 @@ class _TrailsPageState extends State<TrailsPage> {
   void _clearSearch() {
     _searchController.clear();
     setState(() => _query = '');
+  }
+
+  /// Resets the search and both filters, keeping the sort order.
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _difficulty = 'All';
+      _distance = DistanceFilter.any;
+    });
   }
 
   @override
@@ -206,6 +220,42 @@ class _TrailsPageState extends State<TrailsPage> {
             ),
           ),
 
+          // Filter by distance
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: [
+                for (final distance in DistanceFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      avatar: distance == DistanceFilter.any
+                          ? null
+                          : Icon(Icons.route,
+                          size: 16,
+                          color: _distance == distance
+                              ? Colors.white
+                              : _forest),
+                      label: Text(distance.label),
+                      selected: _distance == distance,
+                      onSelected: (_) =>
+                          setState(() => _distance = distance),
+                      showCheckmark: false,
+                      selectedColor: _forest,
+                      backgroundColor: _fieldFill,
+                      side: const BorderSide(color: _fieldBorder),
+                      labelStyle: TextStyle(
+                        color: _distance == distance ? Colors.white : _ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
           // Trail list
           Expanded(
             child: StreamBuilder<List<Trail>>(
@@ -266,10 +316,19 @@ class _TrailsPageState extends State<TrailsPage> {
                     ),
                     Expanded(
                       child: trails.isEmpty
-                          ? const _Message(
+                          ? _Message(
                         icon: Icons.search_off,
                         title: 'No matching trails',
-                        subtitle: 'Try another name or difficulty.',
+                        subtitle: 'Try another name, difficulty or distance.',
+                        action: OutlinedButton.icon(
+                          onPressed: _clearFilters,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _forest,
+                            side: const BorderSide(color: _forest),
+                          ),
+                          icon: const Icon(Icons.filter_alt_off),
+                          label: const Text('Clear filters'),
+                        ),
                       )
                           : ListView.separated(
                         padding:
