@@ -1,23 +1,41 @@
+import 'package:cairn/model/hiker.dart';
+import 'package:cairn/services/community_service.dart';
 import 'package:cairn/theme/app_colors.dart';
+import 'package:cairn/widgets/hiker_avatar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-class _Hiker {
-  final String name;
-  final String level;
-  final String area;
-  final bool verified;
-  const _Hiker(this.name, this.level, this.area, {this.verified = true});
+/// Community tab: every verified hiker, updated live.
+class CommunityScreen extends StatefulWidget {
+  const CommunityScreen({super.key, this.service = const CommunityService()});
+
+  final CommunityService service;
+
+  @override
+  State<CommunityScreen> createState() => _CommunityScreenState();
 }
 
-class CommunityScreen extends StatelessWidget {
-  const CommunityScreen({super.key});
+class _CommunityScreenState extends State<CommunityScreen> {
+  late Stream<List<Hiker>> _hikers = widget.service.watchVerifiedHikers();
+  bool _addingSamples = false;
 
-  // Placeholder data. Replace with Firestore later.
-  static const _hikers = [
-    _Hiker('Aarav Sharma', 'Level 6', 'Kathmandu'),
-    _Hiker('Maya Gurung', 'Level 4', 'Pokhara'),
-    _Hiker('Sam Thapa', 'Level 2', 'Lalitpur', verified: false),
-  ];
+  void _retry() =>
+      setState(() => _hikers = widget.service.watchVerifiedHikers());
+
+  Future<void> _addSampleHikers() async {
+    setState(() => _addingSamples = true);
+    try {
+      await widget.service.addSampleHikers();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not add hikers: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _addingSamples = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,98 +56,146 @@ class CommunityScreen extends StatelessWidget {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              children: [
-                const Text(
-                  'Find people to hike with',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (final h in _hikers) ...[
-                  _HikerCard(hiker: h),
-                  const SizedBox(height: 12),
-                ],
-              ],
+            child: StreamBuilder<List<Hiker>>(
+              stream: _hikers,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return _Message(
+                    text: 'Could not load hikers.',
+                    action: 'Try again',
+                    onAction: _retry,
+                  );
+                }
+                final hikers = snapshot.data;
+                if (hikers == null) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: forest),
+                  );
+                }
+                if (hikers.isEmpty) {
+                  return _Message(
+                    text: 'No verified hikers yet.',
+                    action: kDebugMode ? 'Add sample hikers' : null,
+                    onAction: _addingSamples ? null : _addSampleHikers,
+                  );
+                }
+                return _buildList(hikers);
+              },
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildList(List<Hiker> hikers) {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      itemCount: hikers.length + 1,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return const Text(
+            'Find people to hike with',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: ink,
+            ),
+          );
+        }
+        return _HikerCard(hiker: hikers[index - 1]);
+      },
+    );
+  }
 }
 
-class _HikerCard extends StatelessWidget {
-  final _Hiker hiker;
-  const _HikerCard({required this.hiker});
+/// Centred text with an optional button, for the empty and error states.
+class _Message extends StatelessWidget {
+  const _Message({required this.text, this.action, this.onAction});
+
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: fieldFill,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: fieldBorder),
-      ),
-      child: Row(
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: forest,
-            child: Text(
-              hiker.name[0],
-              style: const TextStyle(color: cream, fontWeight: FontWeight.w700),
+          Text(text, style: const TextStyle(color: Colors.black54)),
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(foregroundColor: forest),
+              child: Text(action!),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        hiker.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: ink,
+        ],
+      ),
+    );
+  }
+}
+
+class _HikerCard extends StatelessWidget {
+  const _HikerCard({required this.hiker});
+
+  final Hiker hiker;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: fieldFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: fieldBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            HikerAvatar(hiker: hiker),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          hiker.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
                         ),
                       ),
-                    ),
-                    if (hiker.verified) ...[
                       const SizedBox(width: 6),
-                      const Icon(Icons.verified, size: 16, color: flame),
+                      const Icon(
+                        Icons.verified,
+                        size: 16,
+                        color: flame,
+                        semanticLabel: 'Verified',
+                      ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${hiker.level} · ${hiker.area}',
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
-                ),
-              ],
-            ),
-          ),
-          OutlinedButton(
-            onPressed: () {},
-            style: OutlinedButton.styleFrom(
-              foregroundColor: forest,
-              side: const BorderSide(color: forest),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      'Level ${hiker.level}',
+                      if (hiker.area.isNotEmpty) hiker.area,
+                    ].join(' · '),
+                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ],
               ),
             ),
-            child: const Text('Connect'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
