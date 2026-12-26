@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:cairn/model/trail.dart';
 import 'package:cairn/theme/app_colors.dart';
+import 'package:cairn/widgets/trail_banner.dart';
 
 /// Where the map opens until live GPS is added: the Kathmandu valley,
 /// where all the sample trails are.
@@ -16,7 +17,8 @@ enum _HikeState { idle, running, paused }
 /// Record hike screen: a map, a timer and start / pause / stop controls.
 ///
 /// Shown in the Record tab with no [trail], and pushed from a trail's
-/// detail page with that [trail]. Live GPS tracking is not added yet.
+/// detail page with that [trail]: then the trail's details show at the
+/// top and the map opens at its start. Live GPS tracking is not added yet.
 class RecordHikePage extends StatefulWidget {
   const RecordHikePage({super.key, this.trail});
 
@@ -94,7 +96,10 @@ class _RecordHikePageState extends State<RecordHikePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          SnackBar(content: Text('Hike finished in ${_format(elapsed)}')));
+          SnackBar(
+              content: Text(widget.trail == null
+                  ? 'Hike finished in ${_format(elapsed)}'
+                  : '${widget.trail!.name} finished in ${_format(elapsed)}')));
   }
 
   @override
@@ -131,6 +136,15 @@ class _RecordHikePageState extends State<RecordHikePage> {
     );
   }
 
+  /// Where the map opens: the chosen trail's start, or the valley.
+  LatLng get _startPoint {
+    final trail = widget.trail;
+    if (trail != null && trail.hasStart) {
+      return LatLng(trail.startLat!, trail.startLng!);
+    }
+    return _mapCenter;
+  }
+
   Widget _buildScaffold(Trail? trail) {
     return Scaffold(
       backgroundColor: cream,
@@ -145,6 +159,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
       ),
       body: Column(
         children: [
+          if (trail != null) TrailBanner(trail: trail),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -161,23 +176,30 @@ class _RecordHikePageState extends State<RecordHikePage> {
   }
 
   Widget _buildMap() {
+    final start = _startPoint;
+    final zoomIn = widget.trail?.hasStart ?? false;
+
     return FlutterMap(
-      options: const MapOptions(
-        initialCenter: _mapCenter,
-        initialZoom: 12,
+      options: MapOptions(
+        initialCenter: start,
+        initialZoom: zoomIn ? 14 : 12,
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.example.cairn',
         ),
-        const MarkerLayer(
+        MarkerLayer(
           markers: [
             Marker(
-              point: _mapCenter,
+              point: start,
               width: 40,
               height: 40,
-              child: Icon(Icons.location_on, color: rust, size: 40),
+              child: Icon(
+                zoomIn ? Icons.flag_rounded : Icons.location_on,
+                color: rust,
+                size: 40,
+              ),
             ),
           ],
         ),
@@ -276,13 +298,13 @@ class _RecordHikePageState extends State<RecordHikePage> {
   }
 
   static const _buttonText =
-      TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+  TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
 
   ButtonStyle _buttonStyle(Color color) => FilledButton.styleFrom(
-        backgroundColor: color,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      );
+    backgroundColor: color,
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+  );
 }
 
 /// Formats a duration as h:mm:ss, or mm:ss under an hour.
