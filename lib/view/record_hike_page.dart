@@ -1,24 +1,36 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../model/record_hike.dart';
+import '../model/trail.dart';
+import '../theme/app_colors.dart';
 
-import 'package:cairn/model/trail.dart';
-import 'package:cairn/theme/app_colors.dart';
-import 'package:cairn/widgets/trail_banner.dart';
+const _moss = Color(0xFF4C6B57);
+const _rust = Color(0xFFC0533A);
 
-/// Where the map opens until live GPS is added: the Kathmandu valley,
-/// where all the sample trails are.
+/// Where the map opens until the phone gives us its location: the Kathmandu
+/// valley, where all the sample trails are.
 const _mapCenter = LatLng(27.7172, 85.3240);
+
+/// GPS fixes less accurate than this (in metres) are ignored. They make the
+/// route jump around and the distance drift. Raise it if the emulator or a
+/// phone indoors never records anything.
+const _maxAccuracyMeters = 30.0;
+
+/// Movements smaller than this (in metres) are ignored: standing still still
+/// jitters by a few metres.
+const _minStepMeters = 3.0;
 
 enum _HikeState { idle, running, paused }
 
-/// Record hike screen: a map, a timer and start / pause / stop controls.
+/// Record hike screen: a map, a timer, live distance and start / pause / stop
+/// controls, using the phone's real GPS location.
 ///
 /// Shown in the Record tab with no [trail], and pushed from a trail's
-/// detail page with that [trail]: then the trail's details show at the
-/// top and the map opens at its start. Live GPS tracking is not added yet.
+/// detail page with that [trail].
 class RecordHikePage extends StatefulWidget {
   const RecordHikePage({super.key, this.trail});
 
@@ -31,28 +43,208 @@ class RecordHikePage extends StatefulWidget {
 
 class _RecordHikePageState extends State<RecordHikePage> {
   final _stopwatch = Stopwatch();
+  final _mapController = MapController();
   Timer? _ticker;
+  StreamSubscription<Position>? _positionSub;
   _HikeState _state = _HikeState.idle;
+
+  /// The route so far. Every pause/resume starts a new segment.
+  final List<List<LatLng>> _segments = [];
+  double _distanceMeters = 0;
+
+  /// The user's latest known position, shown as the blue dot.
+  LatLng? _current;
+
+  bool _mapReady = false;
+  bool _starting = false;
+
+  double get _distanceKm => _distanceMeters / 1000;
+
+  @override
+  void initState() {
+    super.initState();
+    _showStartingPosition();
+  }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _positionSub?.cancel();
+    _mapController.dispose();
     super.dispose();
   }
 
-  void _start() {
-    _stopwatch.start();
-    // Redraw the timer every second.
-    _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-    setState(() => _state = _HikeState.running);
+  // ---------------------------------------------------------------- location
+
+  /// Centres the map on the user when the screen opens, but only if location
+  /// permission was already given. The permission prompt itself waits for the
+  /// Start button.
+  Future<void> _showStartingPosition() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      if (!mounted) return;
+      final point = LatLng(position.latitude, position.longitude);
+      setState(() => _current = point);
+      _moveMap(point, zoom: 15);
+    } catch (_) {
+      // No fix yet: the map just stays on its default area.
+    }
+  }
+
+  /// Checks that location is on and allowed, asking the user if needed.
+  /// Returns true when it is safe to start recording.
+  Future<bool> _ensureLocationAccess() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      if (!mounted) return false;
+      await _showLocationDialog(
+        title: 'Location is off',
+        message: 'Turn on location services so Cairn can record your route.',
+        onOpenSettings: Geolocator.openLocationSettings,
+      );
+      return false;
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (!mounted) return false;
+
+    if (permission == LocationPermission.deniedForever) {
+      await _showLocationDialog(
+        title: 'Location permission needed',
+        message:
+        'Allow location for Cairn in your phone settings to record a hike.',
+        onOpenSettings: Geolocator.openAppSettings,
+      );
+      return false;
+    }
+    if (permission == LocationPermission.denied) {
+      _showMessage('Cairn needs location permission to record your route.');
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _showLocationDialog({
+    required String title,
+    required String message,
+    required Future<bool> Function() onOpenSettings,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: forest),
+            onPressed: () {
+              Navigator.pop(ctx);
+              onOpenSettings();
+            },
+            child: const Text('Open settings'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _listenToPosition() {
+    _positionSub?.cancel();
+    _positionSub = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 5, // only report after moving at least 5 m
+      ),
+    ).listen(
+      _onPosition,
+      onError: (_) =>
+          _showMessage('Lost the GPS signal. Try moving to an open area.'),
+    );
+  }
+
+  void _onPosition(Position position) {
+    if (_state != _HikeState.running) return;
+    if (position.accuracy > _maxAccuracyMeters) return;
+
+    final point = LatLng(position.latitude, position.longitude);
+    final segment = _segments.last;
+
+    if (segment.isNotEmpty) {
+      final step = Geolocator.distanceBetween(
+        segment.last.latitude,
+        segment.last.longitude,
+        point.latitude,
+        point.longitude,
+      );
+      if (step < _minStepMeters) return;
+      _distanceMeters += step;
+    }
+
+    segment.add(point);
+    setState(() => _current = point);
+    _moveMap(point);
+  }
+
+  void _moveMap(LatLng point, {double? zoom}) {
+    if (!_mapReady) return;
+    _mapController.move(point, zoom ?? _mapController.camera.zoom);
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // ------------------------------------------------------------ hike controls
+
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      if (!await _ensureLocationAccess()) return;
+      if (!mounted) return;
+
+      _stopwatch.start();
+      // Redraw the timer every second.
+      _ticker?.cancel();
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+
+      // A new segment, so a pause never draws a line across the map and the
+      // distance walked while paused is not counted.
+      _segments.add(<LatLng>[]);
+      _listenToPosition();
+      setState(() => _state = _HikeState.running);
+    } finally {
+      _starting = false;
+    }
   }
 
   void _pause() {
     _stopwatch.stop();
     _ticker?.cancel();
+    _positionSub?.cancel();
+    _positionSub = null;
     setState(() => _state = _HikeState.paused);
   }
 
@@ -64,7 +256,10 @@ class _RecordHikePageState extends State<RecordHikePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Finish this hike?'),
-        content: Text('Time on the trail: ${_format(_stopwatch.elapsed)}'),
+        content: Text(
+          'Distance: ${_distanceKm.toStringAsFixed(2)} km\n'
+              'Time on the trail: ${_format(_stopwatch.elapsed)}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -81,33 +276,58 @@ class _RecordHikePageState extends State<RecordHikePage> {
     if (!mounted) return;
 
     if (finish != true) {
-      if (wasRunning) _start();
+      if (wasRunning) unawaited(_start());
       return;
     }
 
-    final elapsed = _stopwatch.elapsed;
-    // TODO(hike history): save the finished hike here.
+    final hike = RecordedHike(
+      distanceKm: _distanceKm,
+      duration: _stopwatch.elapsed,
+      finishedAt: DateTime.now(),
+      route: [for (final s in _segments) List<LatLng>.of(s)],
+      trailId: widget.trail?.id,
+      trailName: widget.trail?.name,
+    );
+
     _ticker?.cancel();
+    _positionSub?.cancel();
+    _positionSub = null;
     _stopwatch
       ..stop()
       ..reset();
-    setState(() => _state = _HikeState.idle);
+    setState(() {
+      _state = _HikeState.idle;
+      _segments.clear();
+      _distanceMeters = 0;
+    });
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-          SnackBar(
-              content: Text(widget.trail == null
-                  ? 'Hike finished in ${_format(elapsed)}'
-                  : '${widget.trail!.name} finished in ${_format(elapsed)}')));
+    await _saveHike(hike);
+    _showMessage(
+      'Hike finished: ${hike.distanceKm.toStringAsFixed(2)} km '
+          'in ${_format(hike.duration)}',
+    );
   }
+
+  /// TODO(hike history): save [hike] here, for example
+  /// `FirebaseFirestore.instance.collection('hikes').add({...hike.toMap(),
+  /// 'userId': uid})`, then update the stats on Home and Profile.
+  ///
+  /// [hike.distanceKm] is the distance to show in history.
+  Future<void> _saveHike(RecordedHike hike) async {
+    debugPrint(
+      'Hike finished: ${hike.distanceKm.toStringAsFixed(2)} km, '
+          '${hike.duration}, ${hike.route.length} segment(s)',
+    );
+  }
+
+  // ----------------------------------------------------------------- screen
 
   @override
   Widget build(BuildContext context) {
     final trail = widget.trail;
 
     // When opened from a trail, ask before going back mid-hike so the
-    // timer is not lost. The Record tab keeps its state, so it needs no check.
+    // recording is not lost. The Record tab keeps its state, so it needs no check.
     return PopScope(
       canPop: trail == null || _state == _HikeState.idle,
       onPopInvokedWithResult: (didPop, _) async {
@@ -116,33 +336,24 @@ class _RecordHikePageState extends State<RecordHikePage> {
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Leave this hike?'),
-            content: const Text('The time recorded so far will be lost.'),
+            content: const Text('The hike recorded so far will be lost.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
                 child: const Text('Stay'),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: rust),
+                style: TextButton.styleFrom(foregroundColor: _rust),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Leave'),
               ),
             ],
           ),
         );
-        if (leave == true && mounted) Navigator.of(context).pop();
+        if (leave == true && context.mounted) Navigator.of(context).pop();
       },
       child: _buildScaffold(trail),
     );
-  }
-
-  /// Where the map opens: the chosen trail's start, or the valley.
-  LatLng get _startPoint {
-    final trail = widget.trail;
-    if (trail != null && trail.hasStart) {
-      return LatLng(trail.startLat!, trail.startLng!);
-    }
-    return _mapCenter;
   }
 
   Widget _buildScaffold(Trail? trail) {
@@ -159,7 +370,6 @@ class _RecordHikePageState extends State<RecordHikePage> {
       ),
       body: Column(
         children: [
-          if (trail != null) TrailBanner(trail: trail),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -176,33 +386,45 @@ class _RecordHikePageState extends State<RecordHikePage> {
   }
 
   Widget _buildMap() {
-    final start = _startPoint;
-    final zoomIn = widget.trail?.hasStart ?? false;
-
+    final current = _current;
     return FlutterMap(
+      mapController: _mapController,
       options: MapOptions(
-        initialCenter: start,
-        initialZoom: zoomIn ? 14 : 12,
+        initialCenter: current ?? _mapCenter,
+        initialZoom: current == null ? 12 : 15,
+        onMapReady: () {
+          _mapReady = true;
+          final latest = _current;
+          if (latest != null) _mapController.move(latest, 15);
+        },
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.example.cairn',
         ),
-        MarkerLayer(
-          markers: [
-            Marker(
-              point: start,
-              width: 40,
-              height: 40,
-              child: Icon(
-                zoomIn ? Icons.flag_rounded : Icons.location_on,
-                color: rust,
-                size: 40,
-              ),
-            ),
+        PolylineLayer(
+          polylines: [
+            for (final segment in _segments)
+              if (segment.length > 1)
+                Polyline(
+                  points: List<LatLng>.of(segment),
+                  strokeWidth: 5,
+                  color: forest,
+                ),
           ],
         ),
+        if (current != null)
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: current,
+                width: 24,
+                height: 24,
+                child: const _LocationDot(),
+              ),
+            ],
+          ),
         SimpleAttributionLayer(
           builder: (_) => const Text('© OpenStreetMap contributors',
               style: TextStyle(fontSize: 11)),
@@ -212,6 +434,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
   }
 
   Widget _buildPanel() {
+    final trail = widget.trail;
     final status = switch (_state) {
       _HikeState.idle => 'Ready to start',
       _HikeState.running => 'Recording',
@@ -219,7 +442,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
     };
     final statusColor = switch (_state) {
       _HikeState.idle => Colors.black54,
-      _HikeState.running => moss,
+      _HikeState.running => _moss,
       _HikeState.paused => flame,
     };
 
@@ -252,6 +475,21 @@ class _RecordHikePageState extends State<RecordHikePage> {
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
+          const SizedBox(height: 4),
+          Text(
+            '${_distanceKm.toStringAsFixed(2)} km',
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: ink,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          if (trail != null)
+            Text(
+              'of ${trail.distanceKm.toStringAsFixed(1)} km trail',
+              style: const TextStyle(color: Colors.black54),
+            ),
           const SizedBox(height: 16),
           _buildControls(),
         ],
@@ -288,7 +526,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
         Expanded(
           child: FilledButton.icon(
             onPressed: _stop,
-            style: _buttonStyle(rust),
+            style: _buttonStyle(_rust),
             icon: const Icon(Icons.stop_rounded),
             label: const Text('Stop', style: _buttonText),
           ),
@@ -305,6 +543,23 @@ class _RecordHikePageState extends State<RecordHikePage> {
     padding: const EdgeInsets.symmetric(vertical: 16),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
   );
+}
+
+/// The blue dot showing where the user is.
+class _LocationDot extends StatelessWidget {
+  const _LocationDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF2F7DE1),
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 3),
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+      ),
+    );
+  }
 }
 
 /// Formats a duration as h:mm:ss, or mm:ss under an hour.
