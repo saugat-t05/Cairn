@@ -5,7 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// Firestore fields:
 ///   name (string), location (string), difficulty (string: Easy | Moderate | Hard),
 ///   distanceKm (number), elevationGainM (number), durationHours (number),
-///   rating (number, 0-5), description (string)
+///   rating (number, 0-5), description (string),
+///   startLat, startLng (numbers, optional: where the trail starts)
 class Trail {
   const Trail({
     required this.id,
@@ -17,6 +18,8 @@ class Trail {
     required this.durationHours,
     required this.rating,
     required this.description,
+    this.startLat,
+    this.startLng,
   });
 
   final String id;
@@ -28,6 +31,12 @@ class Trail {
   final double durationHours;
   final double rating;
   final String description;
+
+  /// Where the trail starts. Null for trails added before this was stored.
+  final double? startLat;
+  final double? startLng;
+
+  bool get hasStart => startLat != null && startLng != null;
 
   static CollectionReference<Map<String, dynamic>> get _collection =>
       FirebaseFirestore.instance.collection('trails');
@@ -44,6 +53,8 @@ class Trail {
       durationHours: (data['durationHours'] as num?)?.toDouble() ?? 0,
       rating: (data['rating'] as num?)?.toDouble() ?? 0,
       description: (data['description'] as String?) ?? '',
+      startLat: (data['startLat'] as num?)?.toDouble(),
+      startLng: (data['startLng'] as num?)?.toDouble(),
     );
   }
 
@@ -56,6 +67,8 @@ class Trail {
     'durationHours': durationHours,
     'rating': rating,
     'description': description,
+    if (startLat != null) 'startLat': startLat,
+    if (startLng != null) 'startLng': startLng,
   };
 
   /// Every trail, updated live.
@@ -94,6 +107,8 @@ const sampleTrails = [
     description:
     'A forest climb from Budhanilkantha to the top of Shivapuri, '
         'passing Nagi Gumba. Clear days give views of the Himalaya.',
+    startLat: 27.7795,
+    startLng: 85.3622,
   ),
   Trail(
     id: '',
@@ -107,6 +122,8 @@ const sampleTrails = [
     description:
     'A ridge walk through pine forest to the Champadevi shrine, '
         'with wide views over the Kathmandu valley.',
+    startLat: 27.6129,
+    startLng: 85.2628,
   ),
   Trail(
     id: '',
@@ -120,6 +137,8 @@ const sampleTrails = [
     description:
     'A gentle walk to the view tower. Start early to watch the sun '
         'rise over the mountains.',
+    startLat: 27.7151,
+    startLng: 85.5206,
   ),
   Trail(
     id: '',
@@ -133,6 +152,8 @@ const sampleTrails = [
     description:
     'A long, steep climb to the Chandragiri hilltop and the '
         'Bhaleshwor Mahadev temple.',
+    startLat: 27.6886,
+    startLng: 85.2077,
   ),
   Trail(
     id: '',
@@ -146,6 +167,8 @@ const sampleTrails = [
     description:
     'The highest hill around the valley, through rhododendron forest '
         'that is full of birds and flowers in spring.',
+    startLat: 27.5959,
+    startLng: 85.3889,
   ),
   Trail(
     id: '',
@@ -159,5 +182,7 @@ const sampleTrails = [
     description:
     'A shaded forest path to the Jamacho stupa and view tower on '
         'top of Nagarjun hill.',
+    startLat: 27.7365,
+    startLng: 85.2918,
   ),
 ];

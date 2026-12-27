@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart';
-import 'model/user_model.dart';
-
-// Same palette as the Cairn login page.
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
-const _flame = Color(0xFFE8A33D);
+import 'package:cairn/model/level_info.dart';
+import 'package:cairn/model/user_model.dart';
+import 'package:cairn/theme/app_colors.dart';
 
 /// Gamification numbers. These are placeholders for now; later you can load
 /// them from Firestore (e.g. add fields to UserModel or a separate stats doc).
@@ -24,11 +18,12 @@ class ProfileStats {
     this.distanceKm = 86.4,
   });
 
-  static const int xpPerLevel = 500;
+  static const int xpPerLevel = kXpPerLevel;
 
-  int get level => xp ~/ xpPerLevel + 1;
-  int get xpIntoLevel => xp % xpPerLevel;
-  double get levelProgress => xpIntoLevel / xpPerLevel;
+  LevelInfo get _info => LevelInfo.fromXp(xp);
+  int get level => _info.level;
+  int get xpIntoLevel => _info.xpIntoLevel;
+  double get levelProgress => _info.progress;
 }
 
 class ProfileScreen extends StatelessWidget {
@@ -61,12 +56,12 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       appBar: AppBar(
-        backgroundColor: _cream,
+        backgroundColor: cream,
         elevation: 0,
         scrolledUnderElevation: 0,
-        foregroundColor: _ink,
+        foregroundColor: ink,
         centerTitle: true,
         title: const Text(
           'Profile',
@@ -103,7 +98,7 @@ class ProfileScreen extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: onEditProfile ?? () {},
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _forest,
+                        backgroundColor: forest,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -120,7 +115,7 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: onSignOut ?? () {},
-                    style: TextButton.styleFrom(foregroundColor: _forest),
+                    style: TextButton.styleFrom(foregroundColor: forest),
                     child: const Text('Sign out'),
                   ),
                 ],
@@ -137,13 +132,13 @@ class ProfileScreen extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 48,
-          backgroundColor: _forest,
+          backgroundColor: forest,
           child: Text(
             _initials,
             style: const TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.w700,
-              color: _cream,
+              color: cream,
             ),
           ),
         ),
@@ -154,7 +149,7 @@ class ProfileScreen extends StatelessWidget {
           style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            color: _ink,
+            color: ink,
           ),
         ),
         const SizedBox(height: 4),
@@ -170,7 +165,7 @@ class ProfileScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _forest,
+        color: forest,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -184,7 +179,7 @@ class ProfileScreen extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: _cream,
+                  color: cream,
                 ),
               ),
               Text(
@@ -192,7 +187,7 @@ class ProfileScreen extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: _flame,
+                  color: flame,
                 ),
               ),
             ],
@@ -204,7 +199,7 @@ class ProfileScreen extends StatelessWidget {
               value: stats.levelProgress,
               minHeight: 10,
               backgroundColor: const Color(0x33FFFFFF),
-              valueColor: const AlwaysStoppedAnimation<Color>(_flame),
+              valueColor: const AlwaysStoppedAnimation<Color>(flame),
             ),
           ),
           const SizedBox(height: 10),
@@ -223,7 +218,7 @@ class ProfileScreen extends StatelessWidget {
         Expanded(
           child: _StatTile(
             icon: Icons.local_fire_department,
-            iconColor: _flame,
+            iconColor: flame,
             value: '${stats.streakDays}',
             label: 'Day streak',
           ),
@@ -232,7 +227,7 @@ class ProfileScreen extends StatelessWidget {
         Expanded(
           child: _StatTile(
             icon: Icons.terrain,
-            iconColor: _forest,
+            iconColor: forest,
             value: '${stats.hikes}',
             label: 'Hikes',
           ),
@@ -241,7 +236,7 @@ class ProfileScreen extends StatelessWidget {
         Expanded(
           child: _StatTile(
             icon: Icons.route,
-            iconColor: _forest,
+            iconColor: forest,
             value: stats.distanceKm.toStringAsFixed(1),
             label: 'km hiked',
           ),
@@ -258,18 +253,18 @@ class ProfileScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Column(
         children: [
           _InfoRow(icon: Icons.person_outline, label: 'Name', value: user.name),
-          const Divider(height: 1, color: _fieldBorder),
+          const Divider(height: 1, color: fieldBorder),
           _InfoRow(icon: Icons.email_outlined, label: 'Email', value: user.email),
-          const Divider(height: 1, color: _fieldBorder),
+          const Divider(height: 1, color: fieldBorder),
           _InfoRow(icon: Icons.phone_outlined, label: 'Contact', value: user.contact),
-          const Divider(height: 1, color: _fieldBorder),
+          const Divider(height: 1, color: fieldBorder),
           _InfoRow(icon: Icons.location_on_outlined, label: 'Address', value: address),
         ],
       ),
@@ -295,9 +290,9 @@ class _StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Column(
         children: [
@@ -308,7 +303,7 @@ class _StatTile extends StatelessWidget {
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: _ink,
+              color: ink,
             ),
           ),
           const SizedBox(height: 2),
@@ -339,7 +334,7 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         children: [
-          Icon(icon, color: _forest, size: 22),
+          Icon(icon, color: forest, size: 22),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -355,7 +350,7 @@ class _InfoRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: _ink,
+                    color: ink,
                   ),
                 ),
               ],

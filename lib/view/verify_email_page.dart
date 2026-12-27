@@ -2,13 +2,10 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:cairn/theme/app_colors.dart';
 
 import 'dashboard_page.dart';
 import 'login_page.dart';
-
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
 
 /// Shown after sign-in when the user's email is not verified yet.
 class VerifyEmailPage extends StatefulWidget {
@@ -104,7 +101,7 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
     final email = _user?.email ?? 'your email';
 
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -115,13 +112,13 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Icon(Icons.mark_email_unread_outlined,
-                      size: 72, color: _forest),
+                      size: 72, color: forest),
                   const SizedBox(height: 24),
                   const Text(
                     'Verify your email',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.w700, color: _ink),
+                        fontSize: 26, fontWeight: FontWeight.w700, color: ink),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -134,7 +131,7 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
                     const SizedBox(height: 16),
                     Text(_message!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: _forest)),
+                        style: const TextStyle(color: forest)),
                   ],
                   const SizedBox(height: 28),
                   SizedBox(
@@ -142,10 +139,10 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
                     child: ElevatedButton(
                       onPressed: _checking ? null : () => _checkVerified(),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _forest,
+                        backgroundColor: forest,
                         foregroundColor: Colors.white,
                         disabledBackgroundColor:
-                        _forest.withValues(alpha: 0.6),
+                        forest.withValues(alpha: 0.6),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
@@ -168,8 +165,8 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
                     child: OutlinedButton(
                       onPressed: _cooldown > 0 ? null : _resend,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: _forest,
-                        side: const BorderSide(color: _forest),
+                        foregroundColor: forest,
+                        side: const BorderSide(color: forest),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
@@ -181,7 +178,7 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: _signOut,
-                    style: TextButton.styleFrom(foregroundColor: _forest),
+                    style: TextButton.styleFrom(foregroundColor: forest),
                     child: const Text('Use a different account'),
                   ),
                 ],

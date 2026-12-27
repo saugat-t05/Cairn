@@ -1,5 +1,5 @@
-import 'package:cairn/community_screen.dart';
-import 'package:cairn/profile_screen.dart';
+import 'package:cairn/view/community_screen.dart';
+import 'package:cairn/view/profile_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -9,24 +9,16 @@ import 'package:flutter/services.dart';
 
 import 'edit_profile_screen.dart';
 import 'login_page.dart';
-import 'model/quest.dart';
-import 'model/trail.dart';
-import 'model/user_model.dart';
+import 'package:cairn/model/level_info.dart';
+import 'package:cairn/model/quest.dart';
+import 'package:cairn/model/trail.dart';
+import 'package:cairn/services/xp_service.dart';
+import 'package:cairn/widgets/xp_snackbar.dart';
+import 'package:cairn/model/user_model.dart';
 import 'record_hike_page.dart';
 import 'settings.dart';
 import 'trails.dart';
-
-// Same palette as the Cairn login and profile pages.
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _moss = Color(0xFF4C6B57);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
-const _flame = Color(0xFFE8A33D);
-
-/// XP needed for each level (same rule as ProfileStats).
-const xpPerLevel = 500;
+import 'package:cairn/theme/app_colors.dart';
 
 /// Main screen after signing in: bottom navigation with five tabs.
 class DashboardPage extends StatefulWidget {
@@ -57,42 +49,41 @@ class _DashboardPageState extends State<DashboardPage> {
       const TrailsPage(),
       const RecordHikePage(),
       const CommunityScreen(),
-
       _ProfileTab(onSignOut: _signOut),
     ];
 
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _goTo,
-        backgroundColor: _fieldFill,
-        indicatorColor: _forest.withValues(alpha: 0.12),
+        backgroundColor: fieldFill,
+        indicatorColor: forest.withValues(alpha: 0.12),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: _forest),
+            selectedIcon: Icon(Icons.home, color: forest),
             label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore, color: _forest),
+            selectedIcon: Icon(Icons.explore, color: forest),
             label: 'Explore',
           ),
           NavigationDestination(
             icon: Icon(Icons.radio_button_checked),
-            selectedIcon: Icon(Icons.radio_button_checked, color: _flame),
+            selectedIcon: Icon(Icons.radio_button_checked, color: flame),
             label: 'Record',
           ),
           NavigationDestination(
             icon: Icon(Icons.groups_outlined),
-            selectedIcon: Icon(Icons.groups, color: _forest),
+            selectedIcon: Icon(Icons.groups, color: forest),
             label: 'Community',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: _forest),
+            selectedIcon: Icon(Icons.person, color: forest),
             label: 'Profile',
           ),
         ],
@@ -126,7 +117,7 @@ class _HomeTab extends StatelessWidget {
         builder: (context, snapshot) {
           if (!snapshot.hasData && !snapshot.hasError) {
             return const Center(
-              child: CircularProgressIndicator(color: _forest),
+              child: CircularProgressIndicator(color: forest),
             );
           }
 
@@ -164,6 +155,35 @@ class _HomeTab extends StatelessWidget {
                       _StatsRow(stats: stats),
                       const SizedBox(height: 16),
                       _StartHikeCard(onTap: onStartHike),
+                      if (kDebugMode)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: rust,
+                              backgroundColor: rust.withValues(alpha: 0.08),
+                              side: const BorderSide(color: rust, width: 1.5),
+                              padding:
+                              const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            icon: const Icon(Icons.warning_amber_rounded),
+                            label: const Text(
+                              'DEBUG ONLY: add test hike (+70 XP)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                            onPressed: () async {
+                              final r = await XpService.awardForHike(
+                                uid: user.uid,
+                                distanceKm: 5,
+                              );
+                              if (context.mounted) showXpResult(context, r);
+                            },
+                          ),
+                        ),
                       const SizedBox(height: 28),
                       _SectionTitle(
                         'Active quests',
@@ -297,7 +317,7 @@ class _ActiveQuestsState extends State<_ActiveQuests> {
         if (!snapshot.hasData) {
           return const SizedBox(
             height: 80,
-            child: Center(child: CircularProgressIndicator(color: _forest)),
+            child: Center(child: CircularProgressIndicator(color: forest)),
           );
         }
 
@@ -310,7 +330,7 @@ class _ActiveQuestsState extends State<_ActiveQuests> {
             action: kDebugMode
                 ? TextButton(
               onPressed: _adding ? null : _addSampleQuests,
-              style: TextButton.styleFrom(foregroundColor: _forest),
+              style: TextButton.styleFrom(foregroundColor: forest),
               child: const Text('Add sample quests'),
             )
                 : null,
@@ -357,7 +377,7 @@ class _PopularTrailsState extends State<_PopularTrails> {
         if (!snapshot.hasData) {
           return const SizedBox(
             height: 200,
-            child: Center(child: CircularProgressIndicator(color: _forest)),
+            child: Center(child: CircularProgressIndicator(color: forest)),
           );
         }
 
@@ -370,7 +390,7 @@ class _PopularTrailsState extends State<_PopularTrails> {
               text: 'No trails yet',
               action: TextButton(
                 onPressed: widget.onExplore,
-                style: TextButton.styleFrom(foregroundColor: _forest),
+                style: TextButton.styleFrom(foregroundColor: forest),
                 child: const Text('Explore'),
               ),
             ),
@@ -383,7 +403,7 @@ class _PopularTrailsState extends State<_PopularTrails> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: trails.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, i) => _TrailCard(
               trail: trails[i],
               onTap: () => openTrailDetail(context, trails[i]),
@@ -407,13 +427,13 @@ class _EmptyCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Row(
         children: [
-          Icon(icon, color: _forest.withValues(alpha: 0.5)),
+          Icon(icon, color: forest.withValues(alpha: 0.5)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(text, style: const TextStyle(color: Colors.black54)),
@@ -513,7 +533,7 @@ class _StreakChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.local_fire_department, color: _flame, size: 18),
+          const Icon(Icons.local_fire_department, color: flame, size: 18),
           const SizedBox(width: 4),
           Text(
             '$days day streak',
@@ -536,13 +556,14 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final level = xp ~/ xpPerLevel + 1;
-    final xpInLevel = xp % xpPerLevel;
+    final info = LevelInfo.fromXp(xp);
+    final level = info.level;
+    final xpInLevel = info.xpIntoLevel;
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _forest.withValues(alpha: 0.6),
+        color: forest.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
@@ -553,7 +574,7 @@ class _LevelCard extends StatelessWidget {
             height: 44,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
-              color: _flame,
+              color: flame,
               shape: BoxShape.circle,
             ),
             child: Text(
@@ -582,7 +603,7 @@ class _LevelCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      '$xpInLevel / $xpPerLevel XP',
+                        '$xpInLevel / $kXpPerLevel XP',
                       style:
                       const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
@@ -592,10 +613,10 @@ class _LevelCard extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: xpInLevel / xpPerLevel,
+                    value: info.progress,
                     minHeight: 8,
                     backgroundColor: Colors.white24,
-                    color: _flame,
+                    color: flame,
                   ),
                 ),
               ],
@@ -660,13 +681,13 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Column(
         children: [
-          Icon(icon, color: _forest, size: 22),
+          Icon(icon, color: forest, size: 22),
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -675,7 +696,7 @@ class _StatCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: _ink,
+                color: ink,
               ),
             ),
           ),
@@ -697,7 +718,7 @@ class _StartHikeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: _forest,
+      color: forest,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
@@ -708,7 +729,7 @@ class _StartHikeCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: _flame,
+                backgroundColor: flame,
                 child: Icon(Icons.play_arrow_rounded,
                     color: Colors.white, size: 32),
               ),
@@ -758,14 +779,14 @@ class _SectionTitle extends StatelessWidget {
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: _ink,
+            color: ink,
           ),
         ),
         const Spacer(),
         if (action != null)
           TextButton(
             onPressed: onAction,
-            style: TextButton.styleFrom(foregroundColor: _forest),
+            style: TextButton.styleFrom(foregroundColor: forest),
             child: Text(action!,
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
@@ -787,9 +808,9 @@ class _QuestTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Row(
         children: [
@@ -797,10 +818,10 @@ class _QuestTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: _forest.withValues(alpha: 0.08),
+              color: forest.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(_questIcon(quest.icon), color: _forest),
+            child: Icon(_questIcon(quest.icon), color: forest),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -815,14 +836,14 @@ class _QuestTile extends StatelessWidget {
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 15,
-                          color: _ink,
+                          color: ink,
                         ),
                       ),
                     ),
                     Text(
                       '+${quest.xpReward} XP',
                       style: const TextStyle(
-                        color: _flame,
+                        color: flame,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),
@@ -840,8 +861,8 @@ class _QuestTile extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: fraction,
                     minHeight: 6,
-                    backgroundColor: _fieldBorder,
-                    color: _forest,
+                    backgroundColor: fieldBorder,
+                    color: forest,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -871,7 +892,7 @@ class _TrailCard extends StatelessWidget {
     return SizedBox(
       width: 200,
       child: Material(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -896,7 +917,7 @@ class _TrailCard extends StatelessWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
-                        color: _ink,
+                        color: ink,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -920,13 +941,13 @@ class _TrailCard extends StatelessWidget {
                         ),
                         const Spacer(),
                         const Icon(Icons.star_rounded,
-                            color: _flame, size: 18),
+                            color: flame, size: 18),
                         const SizedBox(width: 2),
                         Text(
                           trail.rating.toStringAsFixed(1),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: _ink,
+                            color: ink,
                           ),
                         ),
                       ],
@@ -971,7 +992,7 @@ class _MountainPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [_forest, _moss, Color(0xFFE9C58F)],
+          colors: [forest, moss, Color(0xFFE9C58F)],
           stops: [0, 0.55, 1],
         ).createShader(rect),
     );
@@ -984,8 +1005,8 @@ class _MountainPainter extends CustomPainter {
 
     _range(canvas, size, const Color(0xFF8FA796),
         [0.70, 0.55, 0.64, 0.52, 0.62, 0.56, 0.72]);
-    _range(canvas, size, _moss, [0.82, 0.66, 0.76, 0.62, 0.74, 0.68, 0.80]);
-    _range(canvas, size, _forest, [0.93, 0.82, 0.88, 0.80, 0.90, 0.84, 0.92]);
+    _range(canvas, size, moss, [0.82, 0.66, 0.76, 0.62, 0.74, 0.68, 0.80]);
+    _range(canvas, size, forest, [0.93, 0.82, 0.88, 0.80, 0.90, 0.84, 0.92]);
 
     final ground = Path()
       ..moveTo(0, h)
@@ -993,7 +1014,7 @@ class _MountainPainter extends CustomPainter {
       ..quadraticBezierTo(w * 0.5, h * 0.92, w, h * 0.97)
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(ground, Paint()..color = _cream);
+    canvas.drawPath(ground, Paint()..color = cream);
   }
 
   void _range(Canvas canvas, Size size, Color color, List<double> peaks) {
@@ -1009,6 +1030,54 @@ class _MountainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// ---------------------------------------------------------------------------
+// Placeholder tabs
+// ---------------------------------------------------------------------------
+
+class _ComingSoonTab extends StatelessWidget {
+  const _ComingSoonTab({required this.title, required this.icon});
+
+  final String title;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: cream,
+      appBar: AppBar(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        centerTitle: true,
+        backgroundColor: cream,
+        foregroundColor: ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 64, color: forest.withValues(alpha: 0.4)),
+            const SizedBox(height: 12),
+            const Text(
+              'Coming soon',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'A teammate is building this screen.',
+              style: TextStyle(color: Colors.black54),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _ProfileTab extends StatelessWidget {
@@ -1029,7 +1098,7 @@ class _ProfileTab extends StatelessWidget {
       builder: (context, snapshot) {
         if (!snapshot.hasData && !snapshot.hasError) {
           return const Center(
-            child: CircularProgressIndicator(color: _forest),
+            child: CircularProgressIndicator(color: forest),
           );
         }
 

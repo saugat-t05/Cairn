@@ -1,24 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cairn/theme/app_colors.dart';
 
-import 'model/trail.dart';
 import 'record_hike_page.dart';
-
-// Same palette as the Cairn login, profile and dashboard pages.
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _moss = Color(0xFF4C6B57);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
-const _flame = Color(0xFFE8A33D);
-const _rust = Color(0xFFC0533A);
+import 'package:cairn/model/distance_filter.dart';
+import 'package:cairn/model/trail.dart';
 
 /// Badge colour for a trail difficulty. Also used by the dashboard.
 Color difficultyColor(String difficulty) => switch (difficulty) {
-  'Easy' => _moss,
-  'Hard' => _rust,
-  _ => _flame,
+  'Easy' => moss,
+  'Hard' => rust,
+  _ => flame,
 };
 
 /// Opens the detail page for [trail].
@@ -62,6 +54,7 @@ class _TrailsPageState extends State<TrailsPage> {
 
   String _query = '';
   String _difficulty = 'All';
+  DistanceFilter _distance = DistanceFilter.any;
   TrailSort _sort = TrailSort.rating;
   bool _addingSamples = false;
 
@@ -71,7 +64,8 @@ class _TrailsPageState extends State<TrailsPage> {
     super.dispose();
   }
 
-  /// Applies the search text, the difficulty filter and the sort order.
+  /// Applies the search text, the difficulty and distance filters and
+  /// the sort order.
   List<Trail> _visible(List<Trail> all) {
     final query = _query.trim().toLowerCase();
 
@@ -80,7 +74,8 @@ class _TrailsPageState extends State<TrailsPage> {
           query.isEmpty || trail.name.toLowerCase().contains(query);
       final matchesDifficulty =
           _difficulty == 'All' || trail.difficulty == _difficulty;
-      return matchesName && matchesDifficulty;
+      final matchesDistance = _distance.matches(trail.distanceKm);
+      return matchesName && matchesDifficulty && matchesDistance;
     }).toList();
 
     switch (_sort) {
@@ -117,16 +112,26 @@ class _TrailsPageState extends State<TrailsPage> {
     setState(() => _query = '');
   }
 
+  /// Resets the search and both filters, keeping the sort order.
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _difficulty = 'All';
+      _distance = DistanceFilter.any;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       appBar: AppBar(
         title: const Text('Explore trails',
             style: TextStyle(fontWeight: FontWeight.w700)),
         centerTitle: true,
-        backgroundColor: _cream,
-        foregroundColor: _ink,
+        backgroundColor: cream,
+        foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
         actions: [
@@ -162,15 +167,15 @@ class _TrailsPageState extends State<TrailsPage> {
                   onPressed: _clearSearch,
                 ),
                 filled: true,
-                fillColor: _fieldFill,
+                fillColor: fieldFill,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _fieldBorder),
+                  borderSide: const BorderSide(color: fieldBorder),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: _forest, width: 1.5),
+                  borderSide: const BorderSide(color: forest, width: 1.5),
                 ),
               ),
             ),
@@ -192,12 +197,48 @@ class _TrailsPageState extends State<TrailsPage> {
                       onSelected: (_) =>
                           setState(() => _difficulty = difficulty),
                       showCheckmark: false,
-                      selectedColor: _forest,
-                      backgroundColor: _fieldFill,
-                      side: const BorderSide(color: _fieldBorder),
+                      selectedColor: forest,
+                      backgroundColor: fieldFill,
+                      side: const BorderSide(color: fieldBorder),
                       labelStyle: TextStyle(
                         color:
-                        _difficulty == difficulty ? Colors.white : _ink,
+                        _difficulty == difficulty ? Colors.white : ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Filter by distance
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: [
+                for (final distance in DistanceFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      avatar: distance == DistanceFilter.any
+                          ? null
+                          : Icon(Icons.route,
+                          size: 16,
+                          color: _distance == distance
+                              ? Colors.white
+                              : forest),
+                      label: Text(distance.label),
+                      selected: _distance == distance,
+                      onSelected: (_) =>
+                          setState(() => _distance = distance),
+                      showCheckmark: false,
+                      selectedColor: forest,
+                      backgroundColor: fieldFill,
+                      side: const BorderSide(color: fieldBorder),
+                      labelStyle: TextStyle(
+                        color: _distance == distance ? Colors.white : ink,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -220,7 +261,7 @@ class _TrailsPageState extends State<TrailsPage> {
                 }
                 if (!snapshot.hasData) {
                   return const Center(
-                    child: CircularProgressIndicator(color: _forest),
+                    child: CircularProgressIndicator(color: forest),
                   );
                 }
 
@@ -236,7 +277,7 @@ class _TrailsPageState extends State<TrailsPage> {
                       onPressed:
                       _addingSamples ? null : _addSampleTrails,
                       style: FilledButton.styleFrom(
-                          backgroundColor: _forest),
+                          backgroundColor: forest),
                       icon: const Icon(Icons.add),
                       label: const Text('Add sample trails'),
                     )
@@ -266,16 +307,25 @@ class _TrailsPageState extends State<TrailsPage> {
                     ),
                     Expanded(
                       child: trails.isEmpty
-                          ? const _Message(
+                          ? _Message(
                         icon: Icons.search_off,
                         title: 'No matching trails',
-                        subtitle: 'Try another name or difficulty.',
+                        subtitle: 'Try another name, difficulty or distance.',
+                        action: OutlinedButton.icon(
+                          onPressed: _clearFilters,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: forest,
+                            side: const BorderSide(color: forest),
+                          ),
+                          icon: const Icon(Icons.filter_alt_off),
+                          label: const Text('Clear filters'),
+                        ),
                       )
                           : ListView.separated(
                         padding:
                         const EdgeInsets.fromLTRB(20, 4, 20, 24),
                         itemCount: trails.length,
-                        separatorBuilder: (_, __) =>
+                        separatorBuilder: (_, _) =>
                         const SizedBox(height: 10),
                         itemBuilder: (context, i) => _TrailListTile(
                           trail: trails[i],
@@ -306,7 +356,7 @@ class _TrailListTile extends StatelessWidget {
     final color = difficultyColor(trail.difficulty);
 
     return Material(
-      color: _fieldFill,
+      color: fieldFill,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -315,7 +365,7 @@ class _TrailListTile extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _fieldBorder),
+            border: Border.all(color: fieldBorder),
           ),
           child: Row(
             children: [
@@ -323,10 +373,10 @@ class _TrailListTile extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: _forest.withValues(alpha: 0.08),
+                  color: forest.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.terrain, color: _forest, size: 28),
+                child: const Icon(Icons.terrain, color: forest, size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -340,7 +390,7 @@ class _TrailListTile extends StatelessWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
-                        color: _ink,
+                        color: ink,
                       ),
                     ),
                     if (trail.location.isNotEmpty) ...[
@@ -369,13 +419,13 @@ class _TrailListTile extends StatelessWidget {
                         ),
                         const Spacer(),
                         const Icon(Icons.star_rounded,
-                            color: _flame, size: 18),
+                            color: flame, size: 18),
                         const SizedBox(width: 2),
                         Text(
                           trail.rating.toStringAsFixed(1),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: _ink,
+                            color: ink,
                           ),
                         ),
                       ],
@@ -440,7 +490,7 @@ class _Message extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: _forest.withValues(alpha: 0.4)),
+            Icon(icon, size: 56, color: forest.withValues(alpha: 0.4)),
             const SizedBox(height: 12),
             Text(
               title,
@@ -448,7 +498,7 @@ class _Message extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: _ink,
+                color: ink,
               ),
             ),
             const SizedBox(height: 4),
@@ -484,7 +534,7 @@ class TrailDetailPage extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
 
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -495,7 +545,7 @@ class TrailDetailPage extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [_forest, _moss],
+                colors: [forest, moss],
               ),
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
             ),
@@ -555,14 +605,14 @@ class TrailDetailPage extends StatelessWidget {
                     _DifficultyBadge(
                         difficulty: trail.difficulty, color: color),
                     const Spacer(),
-                    const Icon(Icons.star_rounded, color: _flame, size: 22),
+                    const Icon(Icons.star_rounded, color: flame, size: 22),
                     const SizedBox(width: 4),
                     Text(
                       trail.rating.toStringAsFixed(1),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: _ink,
+                        color: ink,
                       ),
                     ),
                     const Text(' / 5',
@@ -609,7 +659,7 @@ class TrailDetailPage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: _ink,
+                    color: ink,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -632,7 +682,7 @@ class TrailDetailPage extends StatelessWidget {
                     ),
                   ),
                   style: FilledButton.styleFrom(
-                    backgroundColor: _forest,
+                    backgroundColor: forest,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -670,13 +720,13 @@ class _InfoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _fieldBorder),
+        border: Border.all(color: fieldBorder),
       ),
       child: Column(
         children: [
-          Icon(icon, color: _forest, size: 22),
+          Icon(icon, color: forest, size: 22),
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -685,7 +735,7 @@ class _InfoCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: _ink,
+                color: ink,
               ),
             ),
           ),

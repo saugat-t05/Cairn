@@ -1,20 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'model/user_model.dart';
+import 'package:cairn/model/user_model.dart';
 import 'profile_screen.dart' show ProfileStats;
-
-// Same palette as the Cairn login / profile pages.
-const _cream = Color(0xFFF8F0E6);
-const _forest = Color(0xFF23382F);
-const _ink = Color(0xFF1C2721);
-const _fieldFill = Color(0xFFFFFDF7);
-const _fieldBorder = Color(0xFFE3D9CB);
-const _chip = Color(0xFFE4E8E0);
-const _muted = Colors.black54;
+import 'reset_password_sheet.dart' show showResetPasswordSheet;
+import 'settings.dart' show AppSettings, SettingsPage, SettingsService;
+import 'package:cairn/theme/app_colors.dart';
 
 const _activities = ['Trekking', 'Hiking', 'Trail Running', 'Camping'];
 const _difficulties = ['Any', 'Easy', 'Moderate', 'Hard'];
+
+const _chip = Color(0xFFE4E8E0);
+const _muted = Colors.black54;
 
 /// What the screen hands back when the user taps "Save Changes".
 /// UserModel has no username/bio/preferences yet, so they travel here;
@@ -25,7 +22,6 @@ class EditProfileResult {
   final String bio;
   final String preferredActivity;
   final String preferredDifficulty;
-  final bool notificationsEnabled;
 
   const EditProfileResult({
     required this.username,
@@ -33,7 +29,6 @@ class EditProfileResult {
     required this.bio,
     required this.preferredActivity,
     required this.preferredDifficulty,
-    required this.notificationsEnabled,
   });
 }
 
@@ -46,7 +41,6 @@ class EditProfileScreen extends StatefulWidget {
   final String initialBio;
   final String initialActivity;
   final String initialDifficulty;
-  final bool initialNotifications;
 
   /// Profile photo. Falls back to initials when null.
   final ImageProvider? avatar;
@@ -69,7 +63,6 @@ class EditProfileScreen extends StatefulWidget {
     this.initialBio = '',
     this.initialActivity = 'Trekking',
     this.initialDifficulty = 'Any',
-    this.initialNotifications = true,
     this.avatar,
     this.onChangePhoto,
     this.onChangeEmail,
@@ -89,7 +82,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _bio = widget.initialBio;
   late String _activity = widget.initialActivity;
   late String _difficulty = widget.initialDifficulty;
-  late bool _notifications = widget.initialNotifications;
   bool _saving = false;
 
   DocumentReference<Map<String, dynamic>> get _userDoc => FirebaseFirestore
@@ -115,7 +107,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _bio = data['bio'] as String? ?? _bio;
         _activity = prefs['activity'] as String? ?? _activity;
         _difficulty = prefs['difficulty'] as String? ?? _difficulty;
-        _notifications = prefs['notifications'] as bool? ?? _notifications;
       });
     } on FirebaseException {
       // Keep the defaults if the read fails.
@@ -164,7 +155,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }) async {
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: _fieldFill,
+      backgroundColor: fieldFill,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -180,16 +171,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: _ink,
+                  color: ink,
                 ),
               ),
             ),
             for (final option in options)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(option, style: const TextStyle(color: _ink)),
+                title: Text(option, style: const TextStyle(color: ink)),
                 trailing: option == current
-                    ? const Icon(Icons.check, color: _forest)
+                    ? const Icon(Icons.check, color: forest)
                     : null,
                 onTap: () => Navigator.pop(ctx, option),
               ),
@@ -199,6 +190,54 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ),
     );
     if (picked != null && mounted) setState(() => onPicked(picked));
+  }
+
+  Future<void> _changePassword() =>
+      showResetPasswordSheet(context, initialEmail: widget.user.email);
+
+  Future<void> _changeEmail() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final newEmail = await showDialog<String>(
+      context: context,
+      builder: (_) => _TextEditDialog(
+        title: 'New email address',
+        initial: user.email ?? '',
+        maxLength: 80,
+        maxLines: 1,
+      ),
+    );
+    if (newEmail == null || newEmail.isEmpty || newEmail == user.email) return;
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (!newEmail.contains('@') || !newEmail.contains('.')) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Enter a valid email address.')),
+      );
+      return;
+    }
+
+    try {
+      await user.verifyBeforeUpdateEmail(newEmail);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'We sent a link to $newEmail. Open it to finish changing your email.',
+          ),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      final message = switch (e.code) {
+        'requires-recent-login' =>
+        'For security, sign out and sign in again, then try again.',
+        'email-already-in-use' => 'That email is already used by another account.',
+        'invalid-email' => 'That email address is not valid.',
+        _ => 'Could not change email. Please try again.',
+      };
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   Future<void> _save() async {
@@ -211,7 +250,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       bio: _bio,
       preferredActivity: _activity,
       preferredDifficulty: _difficulty,
-      notificationsEnabled: _notifications,
     );
 
     try {
@@ -222,7 +260,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'preferences': {
           'activity': result.preferredActivity,
           'difficulty': result.preferredDifficulty,
-          'notifications': result.notificationsEnabled,
         },
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -245,12 +282,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: cream,
       appBar: AppBar(
-        backgroundColor: _cream,
+        backgroundColor: cream,
         elevation: 0,
         scrolledUnderElevation: 0,
-        foregroundColor: _ink,
+        foregroundColor: ink,
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
@@ -288,10 +325,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: ElevatedButton(
                             onPressed: _saving ? null : _save,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _forest,
+                              backgroundColor: forest,
                               foregroundColor: Colors.white,
                               disabledBackgroundColor:
-                              _forest.withValues(alpha: 0.6),
+                              forest.withValues(alpha: 0.6),
                               elevation: 0,
                               shape: const StadiumBorder(),
                               textStyle: const TextStyle(
@@ -315,7 +352,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         TextButton(
                           onPressed: () => Navigator.maybePop(context),
                           style: TextButton.styleFrom(
-                            foregroundColor: _forest,
+                            foregroundColor: forest,
                             textStyle: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -350,7 +387,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Container(
               height: 32,
               decoration: const BoxDecoration(
-                color: _cream,
+                color: cream,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
               ),
             ),
@@ -370,7 +407,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Container(
             padding: const EdgeInsets.all(4),
             decoration: const BoxDecoration(
-              color: _cream,
+              color: cream,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
@@ -382,7 +419,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             child: CircleAvatar(
               radius: 62,
-              backgroundColor: _forest,
+              backgroundColor: forest,
               backgroundImage: widget.avatar,
               child: widget.avatar == null
                   ? Text(
@@ -390,19 +427,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 style: const TextStyle(
                   fontSize: 36,
                   fontWeight: FontWeight.w700,
-                  color: _cream,
+                  color: cream,
                 ),
               )
                   : null,
             ),
           ),
+          if (widget.onChangePhoto != null)
           Positioned(
             right: 0,
             bottom: 4,
             child: Material(
-              color: _forest,
+              color: forest,
               shape: const CircleBorder(
-                side: BorderSide(color: _cream, width: 3),
+                side: BorderSide(color: cream, width: 3),
               ),
               child: InkWell(
                 customBorder: const CircleBorder(),
@@ -471,7 +509,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           icon: Icons.email,
           label: 'Email Address',
           value: widget.user.email,
-          onChange: widget.onChangeEmail,
+          onChange: widget.onChangeEmail ?? _changeEmail,
         ),
         const _RowDivider(),
         _SecurityRow(
@@ -479,7 +517,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           label: 'Password',
           value: '••••••••',
           obscured: true,
-          onChange: widget.onChangePassword,
+          onChange: widget.onChangePassword ?? _changePassword,
         ),
       ],
     );
@@ -503,7 +541,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     label: 'Hikes',
                   ),
                 ),
-                const VerticalDivider(width: 1, thickness: 1, color: _fieldBorder),
+                const VerticalDivider(width: 1, thickness: 1, color: fieldBorder),
                 Expanded(
                   child: _StatCell(
                     icon: Icons.location_on,
@@ -511,7 +549,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     label: 'Distance',
                   ),
                 ),
-                const VerticalDivider(width: 1, thickness: 1, color: _fieldBorder),
+                const VerticalDivider(width: 1, thickness: 1, color: fieldBorder),
                 Expanded(
                   child: _StatCell(
                     icon: Icons.emoji_events,
@@ -556,18 +594,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         ),
         const _RowDivider(),
-        _PrefRow(
-          icon: Icons.notifications,
-          label: 'Notifications',
-          onTap: () => setState(() => _notifications = !_notifications),
-          trailing: Switch(
-            value: _notifications,
-            onChanged: (v) => setState(() => _notifications = v),
-            thumbColor: const WidgetStatePropertyAll(Colors.white),
-            activeTrackColor: _forest,
-            inactiveTrackColor: _fieldBorder,
-            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-          ),
+        StreamBuilder<AppSettings>(
+          stream: widget.preview ? null : SettingsService.watch(),
+          builder: (context, snapshot) {
+            final s = snapshot.data ?? const AppSettings();
+            final on =
+                [s.hikeReminders, s.questUpdates, s.social].where((v) => v).length;
+            final summary = on == 3 ? 'On' : (on == 0 ? 'Off' : '$on of 3 on');
+            return _PrefRow(
+              icon: Icons.notifications,
+              label: 'Notifications',
+              trailing: _ChoiceValue(summary),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -594,9 +636,9 @@ class _SectionCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _fieldFill,
+        color: fieldFill,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _fieldBorder.withValues(alpha: 0.6)),
+        border: Border.all(color: fieldBorder.withValues(alpha: 0.6)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x10000000),
@@ -623,7 +665,7 @@ class _RowDivider extends StatelessWidget {
     thickness: 1,
     indent: indent,
     endIndent: indent,
-    color: _fieldBorder,
+    color: fieldBorder,
   );
 }
 
@@ -638,14 +680,14 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Row(
         children: [
-          SizedBox(width: 40, child: Icon(icon, color: _forest, size: 26)),
+          SizedBox(width: 40, child: Icon(icon, color: forest, size: 26)),
           const SizedBox(width: 12),
           Text(
             title,
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: _ink,
+              color: ink,
             ),
           ),
         ],
@@ -678,7 +720,7 @@ class _EditableRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
         child: Row(
           children: [
-            SizedBox(width: 40, child: Icon(icon, color: _forest, size: 26)),
+            SizedBox(width: 40, child: Icon(icon, color: forest, size: 26)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -694,7 +736,7 @@ class _EditableRow extends StatelessWidget {
                       fontSize: 17,
                       fontWeight:
                       bold && !isEmpty ? FontWeight.w700 : FontWeight.w400,
-                      color: isEmpty ? _muted : _ink,
+                      color: isEmpty ? _muted : ink,
                     ),
                   ),
                 ],
@@ -703,7 +745,7 @@ class _EditableRow extends StatelessWidget {
             IconButton(
               onPressed: onEdit,
               tooltip: 'Edit $label',
-              icon: const Icon(Icons.edit_outlined, color: _forest),
+              icon: const Icon(Icons.edit_outlined, color: forest),
             ),
           ],
         ),
@@ -733,7 +775,7 @@ class _SecurityRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
       child: Row(
         children: [
-          SizedBox(width: 40, child: Icon(icon, color: _forest, size: 26)),
+          SizedBox(width: 40, child: Icon(icon, color: forest, size: 26)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -747,7 +789,7 @@ class _SecurityRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 16,
-                    color: _ink,
+                    color: ink,
                     letterSpacing: obscured ? 2 : 0,
                     fontWeight: obscured ? FontWeight.w900 : FontWeight.w400,
                   ),
@@ -760,7 +802,7 @@ class _SecurityRow extends StatelessWidget {
             onPressed: onChange ?? () {},
             style: TextButton.styleFrom(
               backgroundColor: _chip,
-              foregroundColor: _forest,
+              foregroundColor: forest,
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -785,7 +827,7 @@ class _StatCell extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: _forest, size: 26),
+        Icon(icon, color: forest, size: 26),
         const SizedBox(height: 8),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -794,7 +836,7 @@ class _StatCell extends StatelessWidget {
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: _ink,
+              color: ink,
             ),
           ),
         ),
@@ -826,10 +868,10 @@ class _PrefRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
         child: Row(
           children: [
-            SizedBox(width: 40, child: Icon(icon, color: _forest, size: 26)),
+            SizedBox(width: 40, child: Icon(icon, color: forest, size: 26)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 16, color: _ink)),
+              child: Text(label, style: const TextStyle(fontSize: 16, color: ink)),
             ),
             trailing,
           ],
@@ -850,7 +892,7 @@ class _ChoiceValue extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(value, style: const TextStyle(fontSize: 16, color: _ink)),
+          Text(value, style: const TextStyle(fontSize: 16, color: ink)),
           const SizedBox(width: 6),
           const Icon(Icons.chevron_right, color: _muted),
         ],
@@ -895,11 +937,11 @@ class _TextEditDialogState extends State<_TextEditDialog> {
     );
 
     return AlertDialog(
-      backgroundColor: _fieldFill,
+      backgroundColor: fieldFill,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
         widget.title,
-        style: const TextStyle(fontWeight: FontWeight.w700, color: _ink),
+        style: const TextStyle(fontWeight: FontWeight.w700, color: ink),
       ),
       content: TextField(
         controller: _controller,
@@ -907,24 +949,24 @@ class _TextEditDialogState extends State<_TextEditDialog> {
         maxLength: widget.maxLength,
         minLines: 1,
         maxLines: widget.maxLines,
-        cursorColor: _forest,
+        cursorColor: forest,
         decoration: InputDecoration(
           filled: true,
-          fillColor: _cream,
-          border: border(_fieldBorder),
-          enabledBorder: border(_fieldBorder),
-          focusedBorder: border(_forest, 1.5),
+          fillColor: cream,
+          border: border(fieldBorder),
+          enabledBorder: border(fieldBorder),
+          focusedBorder: border(forest, 1.5),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(foregroundColor: _forest),
+          style: TextButton.styleFrom(foregroundColor: forest),
           child: const Text('Cancel'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          style: FilledButton.styleFrom(backgroundColor: _forest),
+          style: FilledButton.styleFrom(backgroundColor: forest),
           child: const Text('Save'),
         ),
       ],

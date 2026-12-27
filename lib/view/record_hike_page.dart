@@ -1,12 +1,12 @@
-import 'dart:async';
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
-import 'model/record_hike.dart';
-import 'model/trail.dart';
-import 'theme/app_colors.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import '../model/record_hike.dart';
+import '../model/trail.dart';
+import '../theme/app_colors.dart';
 
 const _moss = Color(0xFF4C6B57);
 const _rust = Color(0xFFC0533A);
@@ -350,7 +350,7 @@ class _RecordHikePageState extends State<RecordHikePage> {
             ],
           ),
         );
-        if (leave == true && mounted) Navigator.of(context).pop();
+        if (leave == true && context.mounted) Navigator.of(context).pop();
       },
       child: _buildScaffold(trail),
     );
