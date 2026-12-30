@@ -9,7 +9,7 @@ import 'safety_screen.dart';
 // Firestore: one document per user at settings/{uid}
 //   units:         'km' | 'mi'
 //   profilePublic: true | false
-//   notifications: { hikeReminders, questUpdates, social }
+//   notifications: { inApp, hikeReminders, questUpdates, social }
 //   updatedAt:     server timestamp
 
 enum DistanceUnit { km, mi }
@@ -18,6 +18,7 @@ class AppSettings {
   const AppSettings({
     this.units = DistanceUnit.km,
     this.profilePublic = true,
+    this.inApp = true,
     this.hikeReminders = true,
     this.questUpdates = true,
     this.social = true,
@@ -25,6 +26,9 @@ class AppSettings {
 
   final DistanceUnit units;
   final bool profilePublic;
+
+  /// The notifications list: hike requests and badges earned.
+  final bool inApp;
   final bool hikeReminders;
   final bool questUpdates;
   final bool social;
@@ -35,6 +39,7 @@ class AppSettings {
     return AppSettings(
       units: map['units'] == 'mi' ? DistanceUnit.mi : DistanceUnit.km,
       profilePublic: map['profilePublic'] as bool? ?? true,
+      inApp: n['inApp'] as bool? ?? true,
       hikeReminders: n['hikeReminders'] as bool? ?? true,
       questUpdates: n['questUpdates'] as bool? ?? true,
       social: n['social'] as bool? ?? true,
@@ -45,6 +50,7 @@ class AppSettings {
     'units': units.name,
     'profilePublic': profilePublic,
     'notifications': {
+      'inApp': inApp,
       'hikeReminders': hikeReminders,
       'questUpdates': questUpdates,
       'social': social,
@@ -54,6 +60,7 @@ class AppSettings {
   AppSettings copyWith({
     DistanceUnit? units,
     bool? profilePublic,
+    bool? inApp,
     bool? hikeReminders,
     bool? questUpdates,
     bool? social,
@@ -61,6 +68,7 @@ class AppSettings {
       AppSettings(
         units: units ?? this.units,
         profilePublic: profilePublic ?? this.profilePublic,
+        inApp: inApp ?? this.inApp,
         hikeReminders: hikeReminders ?? this.hikeReminders,
         questUpdates: questUpdates ?? this.questUpdates,
         social: social ?? this.social,
@@ -85,6 +93,10 @@ class SettingsService {
 
   static Future<AppSettings> load() async =>
       AppSettings.fromMap((await _doc(_uid).get()).data());
+
+  /// Another user's settings, to check if they want to be notified.
+  static Future<AppSettings> loadFor(String uid) async =>
+      AppSettings.fromMap((await _doc(uid).get()).data());
 
   static Future<void> save(AppSettings settings) =>
       _doc(_uid).set({
