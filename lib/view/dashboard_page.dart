@@ -14,6 +14,7 @@ import 'package:cairn/model/quest.dart';
 import 'package:cairn/model/trail.dart';
 import 'package:cairn/services/badge_notifier.dart';
 import 'package:cairn/services/xp_service.dart';
+import 'package:cairn/widgets/notification_bell.dart';
 import 'package:cairn/widgets/xp_snackbar.dart';
 import 'package:cairn/model/user_model.dart';
 import 'record_hike_page.dart';
@@ -519,6 +520,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
                     _StreakChip(days: streakDays),
+                    const NotificationBell(),
                   ],
                 ),
                 const SizedBox(height: 18),
