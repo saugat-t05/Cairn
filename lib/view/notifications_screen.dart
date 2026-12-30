@@ -89,7 +89,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildList(List<AppNotification> notifications) {
-    return ListView.separated(
+    final list = ListView.separated(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       itemCount: notifications.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -100,6 +100,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           onTap: notification.read ? null : () => _markRead([notification]),
         );
       },
+    );
+    if (notifications.every((n) => n.read)) return list;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: TextButton(
+            onPressed: () => _markRead(notifications),
+            style: TextButton.styleFrom(foregroundColor: forest),
+            child: const Text('Mark all as read'),
+          ),
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 }
