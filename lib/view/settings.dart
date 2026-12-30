@@ -239,6 +239,14 @@ class _SettingsPageState extends State<SettingsPage> {
         const _SectionTitle('Notifications'),
         _Card(children: [
           _SwitchRow(
+            icon: Icons.notifications_outlined,
+            title: 'In-app notifications',
+            subtitle: 'Hike requests and badges you earn',
+            value: s.inApp,
+            onChanged: (v) => _update(s.copyWith(inApp: v)),
+          ),
+          const Divider(height: 1, color: fieldBorder),
+          _SwitchRow(
             icon: Icons.alarm,
             title: 'Hike reminders',
             subtitle: 'Reminders to keep your streak going',
