@@ -1,11 +1,12 @@
-
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../model/record_hike.dart';
 import '../model/trail.dart';
+import '../services/hike_service.dart';
 import '../theme/app_colors.dart';
 
 const _moss = Color(0xFF4C6B57);
@@ -302,22 +303,61 @@ class _RecordHikePageState extends State<RecordHikePage> {
     });
 
     await _saveHike(hike);
-    _showMessage(
-      'Hike finished: ${hike.distanceKm.toStringAsFixed(2)} km '
-          'in ${_format(hike.duration)}',
-    );
   }
 
-  /// TODO(hike history): save [hike] here, for example
-  /// `FirebaseFirestore.instance.collection('hikes').add({...hike.toMap(),
-  /// 'userId': uid})`, then update the stats on Home and Profile.
-  ///
-  /// [hike.distanceKm] is the distance to show in history.
+  /// Saves [hike]. If that fails (for example with no internet), the user can
+  /// try again, so the hike is not lost.
   Future<void> _saveHike(RecordedHike hike) async {
-    debugPrint(
-      'Hike finished: ${hike.distanceKm.toStringAsFixed(2)} km, '
-          '${hike.duration}, ${hike.route.length} segment(s)',
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      _showMessage('Sign in to save your hike.');
+      return;
+    }
+    if (hike.distanceKm < kMinHikeKm) {
+      _showMessage('That hike was too short to save.');
+      return;
+    }
+
+    while (true) {
+      final HikeSaveResult result;
+      try {
+        result = await HikeService.saveHike(uid: uid, hike: hike);
+      } catch (e) {
+        debugPrint('Could not save hike: $e');
+        if (!mounted || !await _askToRetrySave()) return;
+        continue;
+      }
+
+      _showMessage(
+        'Hike saved: ${hike.distanceKm.toStringAsFixed(2)} km '
+            'in ${_format(hike.duration)}. +${result.xp.xpEarned} XP',
+      );
+      return;
+    }
+  }
+
+  Future<bool> _askToRetrySave() async {
+    final retry = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hike not saved'),
+        content: const Text('Check your internet connection and try again.'),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: _rust),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Discard hike'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: forest),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Try again'),
+          ),
+        ],
+      ),
     );
+    return retry == true && mounted;
   }
 
   // ----------------------------------------------------------------- screen
