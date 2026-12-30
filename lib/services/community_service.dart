@@ -79,11 +79,17 @@ class CommunityService {
       );
 
   /// Accepts a request the signed-in user received.
-  Future<void> acceptRequest(HikeRequest request) =>
-      _db.collection('hikeRequests').doc(request.id).update({
-        'status': 'accepted',
-        'acceptedAt': FieldValue.serverTimestamp(),
-      });
+  Future<void> acceptRequest(HikeRequest request) async {
+    await _db.collection('hikeRequests').doc(request.id).update({
+      'status': 'accepted',
+      'acceptedAt': FieldValue.serverTimestamp(),
+    });
+    unawaited(
+      const NotificationService().send(
+        AppNotification.requestAccepted(request),
+      ),
+    );
+  }
 
   /// Writes [sampleHikers] to Firestore so there is something to test with.
   Future<void> addSampleHikers() async {
