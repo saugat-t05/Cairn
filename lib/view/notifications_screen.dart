@@ -19,8 +19,23 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  late final Stream<List<AppNotification>> _notifications =
-      widget.service.watch();
+  late final Stream<List<AppNotification>> _notifications = widget.service
+      .watch();
+
+  Future<void> _markRead(List<AppNotification> notifications) async {
+    try {
+      await widget.service.markRead(notifications);
+    } catch (_) {
+      _showMessage('Could not mark as read. Please try again.');
+    }
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,9 +55,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsPage()),
-            ),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
           ),
         ],
       ),
@@ -79,8 +93,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       itemCount: notifications.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) =>
-          _NotificationCard(notification: notifications[index]),
+      itemBuilder: (context, index) {
+        final notification = notifications[index];
+        return _NotificationCard(
+          notification: notification,
+          onTap: notification.read ? null : () => _markRead([notification]),
+        );
+      },
     );
   }
 }
@@ -108,9 +127,10 @@ class _Message extends StatelessWidget {
 }
 
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.notification});
+  const _NotificationCard({required this.notification, this.onTap});
 
   final AppNotification notification;
+  final VoidCallback? onTap;
 
   IconData get _icon => switch (notification.type) {
     NotificationType.hikeRequest => Icons.hiking,
@@ -127,41 +147,54 @@ class _NotificationCard extends StatelessWidget {
         side: const BorderSide(color: fieldBorder),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(_icon, color: forest),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    notification.title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: ink,
-                    ),
-                  ),
-                  if (notification.body.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(_icon, color: forest),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      notification.body,
-                      style: const TextStyle(fontSize: 14, color: ink),
+                      notification.title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: ink,
+                      ),
+                    ),
+                    if (notification.body.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        notification.body,
+                        style: const TextStyle(fontSize: 14, color: ink),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text(
+                      timeAgo(notification.createdAt),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                      ),
                     ),
                   ],
-                  const SizedBox(height: 4),
-                  Text(
-                    timeAgo(notification.createdAt),
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              if (!notification.read)
+                const Icon(
+                  Icons.circle,
+                  size: 10,
+                  color: flame,
+                  semanticLabel: 'Unread',
+                ),
+            ],
+          ),
         ),
       ),
     );
