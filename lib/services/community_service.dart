@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:cairn/model/app_notification.dart';
 import 'package:cairn/model/hike_request.dart';
 import 'package:cairn/model/hiker.dart';
+import 'package:cairn/services/notification_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -54,6 +58,12 @@ class CommunityService {
       ...request.toMap(),
       'createdAt': FieldValue.serverTimestamp(),
     });
+    // Not awaited: the request is sent, so the user should not have to wait.
+    unawaited(
+      const NotificationService().send(
+        AppNotification.requestReceived(request),
+      ),
+    );
   }
 
   /// Writes [sampleHikers] to Firestore so there is something to test with.
