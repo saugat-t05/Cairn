@@ -599,8 +599,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           builder: (context, snapshot) {
             final s = snapshot.data ?? const AppSettings();
             final on =
-                [s.hikeReminders, s.questUpdates, s.social].where((v) => v).length;
-            final summary = on == 3 ? 'On' : (on == 0 ? 'Off' : '$on of 3 on');
+                [s.inApp, s.hikeReminders, s.questUpdates, s.social]
+                    .where((v) => v)
+                    .length;
+            final summary = on == 4 ? 'On' : (on == 0 ? 'Off' : '$on of 4 on');
             return _PrefRow(
               icon: Icons.notifications,
               label: 'Notifications',

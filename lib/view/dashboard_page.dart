@@ -12,7 +12,9 @@ import 'login_page.dart';
 import 'package:cairn/model/level_info.dart';
 import 'package:cairn/model/quest.dart';
 import 'package:cairn/model/trail.dart';
+import 'package:cairn/services/badge_notifier.dart';
 import 'package:cairn/services/xp_service.dart';
+import 'package:cairn/widgets/notification_bell.dart';
 import 'package:cairn/widgets/xp_snackbar.dart';
 import 'package:cairn/model/user_model.dart';
 import 'record_hike_page.dart';
@@ -30,6 +32,20 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _index = 0;
+  BadgeNotifier? _badgeNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) _badgeNotifier = BadgeNotifier(uid: uid)..start();
+  }
+
+  @override
+  void dispose() {
+    _badgeNotifier?.stop();
+    super.dispose();
+  }
 
   void _goTo(int index) => setState(() => _index = index);
 
@@ -504,6 +520,7 @@ class _Header extends StatelessWidget {
                       ),
                     ),
                     _StreakChip(days: streakDays),
+                    const NotificationBell(),
                   ],
                 ),
                 const SizedBox(height: 18),
