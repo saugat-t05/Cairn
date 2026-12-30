@@ -5,7 +5,7 @@
 ///
 /// Firestore fields:
 ///   fromUid (string), fromName (string), toUid (string), toName (string),
-///   message (string), status (string: pending), createdAt (server timestamp)
+///   message (string), status (string: pending | accepted), createdAt (server timestamp)
 class HikeRequest {
   const HikeRequest({
     required this.fromUid,
@@ -24,6 +24,8 @@ class HikeRequest {
   final String status;
 
   String get id => '${fromUid}_$toUid';
+
+  bool get isPending => status == 'pending';
 
   factory HikeRequest.fromMap(Map<String, dynamic> map) => HikeRequest(
     fromUid: map['fromUid'] as String? ?? '',

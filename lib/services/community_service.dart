@@ -66,6 +66,25 @@ class CommunityService {
     );
   }
 
+  /// Requests other hikers sent to the signed-in user, by request id.
+  Stream<Map<String, HikeRequest>> watchReceivedRequests() => _db
+      .collection('hikeRequests')
+      .where('toUid', isEqualTo: _user.uid)
+      .snapshots()
+      .map(
+        (snapshot) => {
+          for (final doc in snapshot.docs)
+            doc.id: HikeRequest.fromMap(doc.data()),
+        },
+      );
+
+  /// Accepts a request the signed-in user received.
+  Future<void> acceptRequest(HikeRequest request) =>
+      _db.collection('hikeRequests').doc(request.id).update({
+        'status': 'accepted',
+        'acceptedAt': FieldValue.serverTimestamp(),
+      });
+
   /// Writes [sampleHikers] to Firestore so there is something to test with.
   Future<void> addSampleHikers() async {
     final batch = _db.batch();
